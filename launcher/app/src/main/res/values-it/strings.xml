@@ -85,6 +85,7 @@
     <string name="unknown_error">Errore sconosciuto</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">Creato con \u2665\uFE0E da SirDank</string>
+    <string name="credit_try_skradle">Hai un PC? Prova SKradle!</string>
     <string name="sidebar_check_updates">Controlla aggiornamenti</string>
     <string name="mods_game_running">Chiudi prima il gioco: le mod modificano file attualmente in uso.</string>
     <string name="update_download_failed">Impossibile scaricare l\'aggiornamento. Controlla la connessione e riprova.</string>
@@ -150,7 +151,6 @@
     <string name="donate_description">Supporta SKapsule su Buy Me a Coffee</string>
     <string name="news_image_description">Banner annuncio</string>
     <string name="chrome_edit_layout">Modifica layout</string>
-    <string name="chrome_toggle_buttons">Mostra o nascondi pulsanti</string>
     <string name="chrome_toggle_controls">Mostra o nascondi controlli</string>
     <string name="reset_default">Ripristina predefinito</string>
     <string name="sidebar_edit_controls">Modifica controlli</string>

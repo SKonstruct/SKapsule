@@ -85,6 +85,7 @@
     <string name="unknown_error">Неизвестная ошибка</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">Сделано с \u2665\uFE0E от SirDank</string>
+    <string name="credit_try_skradle">Есть ПК? Попробуйте SKradle!</string>
     <string name="sidebar_check_updates">Проверить обновления</string>
     <string name="mods_game_running">Сначала закройте игру: моды изменяют открытые файлы.</string>
     <string name="update_download_failed">Не удалось загрузить обновление. Проверьте соединение и повторите попытку.</string>
@@ -150,7 +151,6 @@
     <string name="donate_description">Поддержать SKapsule на Buy Me a Coffee</string>
     <string name="news_image_description">Баннер объявления</string>
     <string name="chrome_edit_layout">Изменить раскладку</string>
-    <string name="chrome_toggle_buttons">Показать/скрыть кнопки</string>
     <string name="chrome_toggle_controls">Показать/скрыть управление</string>
     <string name="reset_default">Сбросить по умолчанию</string>
     <string name="sidebar_edit_controls">Настройка управления</string>

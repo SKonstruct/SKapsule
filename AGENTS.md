@@ -215,6 +215,23 @@ with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer h
 
 ---
 
+## Combat buttons
+
+**Combat buttons follow the game** (`PlaceHook`, `PlaceInstrumenter`, `SkClassLoader` in `external/bootstrap`, shared by
+  both apps). The game's classes are obfuscated, but the place configs it streams keep their names. `SkClassLoader` rewrites
+  `com.threerings.projectx.data.ProjectXSceneConfig` (the one base of every place config; Narya builds each through
+  `Constructor.newInstance`) so every constructor calls `PlaceHook.placed(this)`; a `LevelSceneConfig` (also Training, Arena) or
+  anything under `...projectx.dungeon.` is a level, any other config is not. `PlaceHook` runs in SK's own loader, which cannot see
+  the bootstrap's, so it leaves `idle`/`combat`/`unavailable` in the system property `sk.place.state` and `SkBootstrap` polls it
+  (250 ms) into `nativeCombatState` (0 out, 1 in, -1 unavailable). The app shows the combat buttons for everything but 0, so a
+  failed hook (class renamed, rewrite error) means "always on with Show Controls", never "never". Rewriting needs JDK 25's
+  `java.lang.classfile`. Verified on the emulator: character select and Haven hide them, an Arcade level shows them, Return to
+  Haven hides them again. If a game update breaks it, `[SkBootstrap] place hook:` lines in the log say why.
+
+The app side is `NativeBridge.onCombatState` and `TouchControlOverlay.onCombatState`; `TouchControlManager.combatButtonsShown` holds the rule.
+
+---
+
 ## Performance work — extra rules
 
 This repo has seen a wave of "micro-optimization" PRs (cache `findViewById`, swap

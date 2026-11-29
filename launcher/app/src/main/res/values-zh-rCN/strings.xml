@@ -85,6 +85,7 @@
     <string name="unknown_error">未知错误</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">由 SirDank 用 \u2665\uFE0E 打造</string>
+    <string name="credit_try_skradle">有电脑吗？试试 SKradle！</string>
     <string name="sidebar_check_updates">检查更新</string>
     <string name="mods_game_running">请先关闭游戏：模组会修改正在使用的文件。</string>
     <string name="update_download_failed">无法下载更新。请检查网络连接后重试。</string>
@@ -150,7 +151,6 @@
     <string name="donate_description">在Buy Me a Coffee上支持SKapsule</string>
     <string name="news_image_description">公告横幅</string>
     <string name="chrome_edit_layout">编辑布局</string>
-    <string name="chrome_toggle_buttons">显示或隐藏按键</string>
     <string name="chrome_toggle_controls">显示或隐藏控制</string>
     <string name="reset_default">恢复默认值</string>
     <string name="sidebar_edit_controls">编辑控制</string>

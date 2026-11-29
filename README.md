@@ -242,11 +242,9 @@ preset: it is saved under a new name, and applying it asks first.
 If the game is still running in the background it keeps its own copy of the layout and will
 overwrite whatever you change here when it closes, so exit the game first.
 
-In game, a row of buttons sits top-left: **ESC, Settings, Show Controls, Combat buttons, Keyboard**. The sword
-(shield while hidden) is a shortcut for **Show Combat Buttons**, which is off at every start of the app (it is not saved)
-and hides every button except ESC, leaving the joysticks and this row. The eye turns **Show Controls** on and off, taking
-the keyboard and combat-buttons buttons with it; Settings and the eye stay so the controls are one tap from coming back.
-All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the left stick
+In game, a row of buttons sits top-left: **ESC, Settings, Show Controls, Keyboard**. The combat buttons show only in a
+level (outside one, only ESC and the joysticks do). The eye turns **Show Controls** on and off; ESC and the keyboard
+button stay either way, so a menu can always be left. All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the left stick
 never turns the player; only the right stick does.
 
 ## News card

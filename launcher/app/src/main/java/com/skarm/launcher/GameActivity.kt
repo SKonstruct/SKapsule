@@ -201,8 +201,6 @@ open class GameActivity :
                         when (v.id) {
                             binding.btnEditLayout.id -> binding.touchOverlay.toggleEditMode()
                             binding.btnKeyboard.id -> toggleSoftKeyboard()
-                            binding.btnToggleButtons.id ->
-                                refreshButtonsToggleIcon(binding.touchOverlay.toggleButtonsVisible())
                         }
                     }
                 }
@@ -291,22 +289,15 @@ open class GameActivity :
         binding.touchOverlay.editModeChangeListener = { editing -> setChromeEditMode(editing) }
         // The editor switch and the eye button drive the same setting, so each has to
         // follow the other.
-        binding.touchOverlay.buttonsVisibleChangeListener = { visible ->
-            refreshButtonsToggleIcon(visible)
-        }
-        binding.touchOverlay.controlsEnabledChangeListener = { enabled ->
-            setChromeControlsVisible(enabled)
+        binding.touchOverlay.controlsEnabledChangeListener = {
             refreshControlsToggleIcon(binding.touchOverlay.controlsEnabled)
         }
-        setChromeControlsVisible(binding.touchOverlay.controlsEnabled)
+        // The combat buttons follow the game (a level or not); the bootstrap reports it from the game's JVM thread.
+        NativeBridge.combatListener = { state -> runOnUiThread { binding.touchOverlay.onCombatState(state) } }
         binding.btnToggleControls.setOnClickListener {
             refreshControlsToggleIcon(binding.touchOverlay.toggleControlsEnabled())
         }
         refreshControlsToggleIcon(binding.touchOverlay.controlsEnabled)
-        binding.btnToggleButtons.setOnClickListener {
-            refreshButtonsToggleIcon(binding.touchOverlay.toggleButtonsVisible())
-        }
-        refreshButtonsToggleIcon(binding.touchOverlay.buttonsVisible)
         binding.root.doOnLayout { applyChromePositions() }
 
         binding.touchOverlay.opacityChangeListener = { opacity ->
@@ -314,7 +305,6 @@ open class GameActivity :
             val finalOpacity = Math.max(opacity, minOpacity)
             binding.btnKeyboard.alpha = finalOpacity
             binding.btnEditLayout.alpha = finalOpacity
-            binding.btnToggleButtons.alpha = finalOpacity
             binding.btnToggleControls.alpha = finalOpacity
         }
 
@@ -594,7 +584,6 @@ open class GameActivity :
         val listener = if (editing) chromeDragListener else null
         binding.btnEditLayout.setOnTouchListener(listener)
         binding.btnKeyboard.setOnTouchListener(listener)
-        binding.btnToggleButtons.setOnTouchListener(listener)
         binding.btnToggleControls.setOnTouchListener(listener)
     }
 
@@ -606,24 +595,6 @@ open class GameActivity :
             .putFloat("${key}_x", v.x / parent.width)
             .putFloat("${key}_y", v.y / parent.height)
             .apply()
-    }
-
-    /**
-     * "Show Controls" hides the keyboard and combat-buttons toggles too -- both only act on the touch
-     * controls. The gear and the Show Controls button are left alone: they are the way back to turning
-     * the controls on again.
-     */
-    private fun setChromeControlsVisible(enabled: Boolean) {
-        val visibility = if (enabled) View.VISIBLE else View.GONE
-        binding.btnKeyboard.visibility = visibility
-        binding.btnToggleButtons.visibility = visibility
-    }
-
-    /** Sword while the combat buttons are shown, shield while they are hidden. */
-    private fun refreshButtonsToggleIcon(visible: Boolean) {
-        binding.btnToggleButtons.setImageResource(
-            if (visible) R.drawable.ic_sword else R.drawable.ic_shield,
-        )
     }
 
     private fun refreshControlsToggleIcon(enabled: Boolean) {
@@ -646,7 +617,7 @@ open class GameActivity :
     }
 
     /**
-     * Default row: ESC, gear, Show Controls, combat buttons, keyboard on one line, at fixed centres (the CHROME_* fractions). Saved
+     * Default row: ESC, gear, Show Controls, keyboard on one line, at fixed centres (the CHROME_* fractions). Saved
      * positions are top-left fractions because that is what [positionChrome] applies, while the defaults are
      * centres, like the control nodes, so they are converted here.
      */
@@ -659,7 +630,6 @@ open class GameActivity :
 
         positionChrome(binding.btnEditLayout, CHROME_GEAR_X - half / parent.width, topY)
         positionChrome(binding.btnToggleControls, CHROME_CONTROLS_X - half / parent.width, topY)
-        positionChrome(binding.btnToggleButtons, CHROME_COMBAT_X - half / parent.width, topY)
         positionChrome(binding.btnKeyboard, CHROME_KEYBOARD_X - half / parent.width, topY)
     }
 
@@ -677,7 +647,6 @@ open class GameActivity :
     private fun chromeKey(v: View): String? = when (v.id) {
         binding.btnEditLayout.id -> "gear"
         binding.btnKeyboard.id -> "kb"
-        binding.btnToggleButtons.id -> "combat"
         binding.btnToggleControls.id -> "controls"
         else -> null
     }
@@ -1026,7 +995,7 @@ open class GameActivity :
         binding.root.pointerIcon = icon
         surface.pointerIcon = icon
         binding.touchOverlay.pointerIcon = icon
-        listOf(binding.btnEditLayout, binding.btnToggleControls, binding.btnToggleButtons, binding.btnKeyboard)
+        listOf(binding.btnEditLayout, binding.btnToggleControls, binding.btnKeyboard)
             .forEach { it.pointerIcon = icon }
     }
 
@@ -1191,6 +1160,7 @@ open class GameActivity :
         bootHandler.removeCallbacksAndMessages(null)
         NativeBridge.setBootListener(null)
         NativeBridge.setCursorListener(null)
+        NativeBridge.combatListener = null
         NativeBridge.setSignInListener(null)
         // A recreated activity gets the QR replayed; one that is going away takes the sign-in with it.
         if (isFinishing) NativeBridge.cancelSignIn()
@@ -1551,15 +1521,14 @@ open class GameActivity :
 
         // Repositionable chrome-button positions (fractions of the surface),
         // persisted per button. The defaults are fixed centres on ESC's line, so the row reads
-        // ESC, gear, Show Controls, combat buttons, keyboard (the iOS port holds the same numbers, GameViewController.m).
+        // ESC, gear, Show Controls, keyboard (the iOS port holds the same numbers, GameViewController.m).
         private const val CHROME_PREFS = "game_chrome_prefs"
         private const val CHROME_LAYOUT_VERSION_KEY = "layout_version"
-        private const val CHROME_LAYOUT_VERSION = 5
+        private const val CHROME_LAYOUT_VERSION = 6
         private const val CHROME_Y = 0.05f
         private const val CHROME_GEAR_X = 0.2553f
         private const val CHROME_CONTROLS_X = 0.3058f
-        private const val CHROME_COMBAT_X = 0.3563f
-        private const val CHROME_KEYBOARD_X = 0.4068f
+        private const val CHROME_KEYBOARD_X = 0.3563f
 
         // Movement past this many pixels turns a chrome-button press into a drag
         // rather than a tap.

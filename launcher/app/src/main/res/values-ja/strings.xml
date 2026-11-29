@@ -85,6 +85,7 @@
     <string name="unknown_error">不明なエラー</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">SirDankにより\u2665\uFE0Eを込めて作成</string>
+    <string name="credit_try_skradle">PCをお持ちですか？SKradleをお試しください！</string>
     <string name="sidebar_check_updates">アップデートを確認</string>
     <string name="mods_game_running">先にゲームを終了してください: Modが使用中のファイルを変更します。</string>
     <string name="update_download_failed">アップデートをダウンロードできませんでした。接続を確認して再試行してください。</string>
@@ -150,7 +151,6 @@
     <string name="donate_description">Buy Me a CoffeeでSKapsuleを支援</string>
     <string name="news_image_description">告知バナー</string>
     <string name="chrome_edit_layout">レイアウト編集</string>
-    <string name="chrome_toggle_buttons">ボタンの表示/非表示</string>
     <string name="chrome_toggle_controls">操作の表示/非表示</string>
     <string name="reset_default">初期値に戻す</string>
     <string name="sidebar_edit_controls">操作設定を編集</string>

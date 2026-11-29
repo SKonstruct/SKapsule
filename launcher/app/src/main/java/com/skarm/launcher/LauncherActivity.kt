@@ -360,11 +360,12 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     /**
-     * "Built with ♥ by SirDank": the heart in the brand pink, and the name a link to the author's site. Quiet on
-     * purpose (12sp, grey), but on the screen every player sees.
+     * "Built with ♥ by SirDank" over "Got a PC? Try SKradle!": the heart in the brand pink, and the two names links.
+     * Quiet on purpose (12sp, grey), but on the screen every player sees.
      */
     private fun setupCredit() {
-        val text = getString(R.string.credit_built_with)
+        val built = getString(R.string.credit_built_with)
+        val text = built + "\n" + getString(R.string.credit_try_skradle)
         val styled = SpannableString(text)
         val heart = text.indexOf('\u2665')
         if (heart >= 0) {
@@ -374,17 +375,19 @@ class LauncherActivity : AppCompatActivity() {
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
         }
-        val name = "SirDank"
-        val start = text.indexOf(name)
-        if (start >= 0) {
+        fun link(name: String, from: Int, url: String) {
+            val start = text.indexOf(name, from)
+            if (start < 0) return
             styled.setSpan(object : ClickableSpan() {
-                override fun onClick(widget: View) = openUrl(CREDIT_URL)
+                override fun onClick(widget: View) = openUrl(url)
                 override fun updateDrawState(ds: TextPaint) {
                     ds.color = Color.WHITE
                     ds.isUnderlineText = true
                 }
             }, start, start + name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
+        link("SirDank", 0, CREDIT_URL)
+        link("SKradle", built.length, SKRADLE_URL)
         binding.credit.text = styled
         binding.credit.movementMethod = LinkMovementMethod.getInstance()
         binding.credit.highlightColor = Color.TRANSPARENT
@@ -1277,6 +1280,7 @@ class LauncherActivity : AppCompatActivity() {
 
         private const val DONATE_URL = "https://buymeacoffee.com/sirdankk"
         private const val CREDIT_URL = "https://dankware.alwaysdata.net/"
+        private const val SKRADLE_URL = "https://github.com/SKonstruct/SKradle"
         private const val NEWS_DOT_ON = 0xFFFFFFFF.toInt()
         private const val NEWS_DOT_OFF = 0x59FFFFFF
         // KnightLauncher's CustomColors.WARNING, with dark text as on its badge.

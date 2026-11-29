@@ -28,7 +28,9 @@ class TouchControlOverlay @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
-    private var layoutData: TouchLayoutData = TouchControlManager.loadLayout(context)
+    private var layoutData: TouchLayoutData = TouchControlManager.loadLayout(context).also {
+        it.actionBarVisible = TouchControlManager.combatButtonsShown(NativeBridge.combatState)
+    }
     private val controlViews = mutableListOf<BaseTouchControl>()
     private var inEditMode = false
 
@@ -176,13 +178,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                 switchRow("Show Controls", "enableSwitch", layoutData.controlsEnabled) { on ->
                     layoutData.controlsEnabled = on
                     applyControlAppearance()
-                },
-            )
-            addView(
-                switchRow("Show Combat Buttons", "actionBarSwitch", layoutData.actionBarVisible) { on ->
-                    layoutData.actionBarVisible = on
-                    applyControlAppearance()
-                    buttonsVisibleChangeListener?.invoke(on)
                 },
             )
             // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
@@ -517,25 +512,21 @@ class TouchControlOverlay @JvmOverloads constructor(
      * mode restores the user's chosen global opacity (and hides hidden controls).
      */
     /**
-     * "Show Combat Buttons" off hides every button except ESC. The joysticks are not buttons so
-     * they stay, and ESC stays because without a hardware keyboard it is the only way out
-     * of a menu.
+     * Outside a level every button except ESC is hidden; only the joysticks and ESC stay. ESC stays because without a
+     * hardware keyboard it is the only way out of a menu. The editor shows every button, or they could not be arranged.
      */
     private fun isHiddenByShowButtons(node: ControlNode): Boolean =
         !layoutData.actionBarVisible &&
+            !inEditMode &&
             node.type == ControlType.BUTTON &&
             node.id != TouchControlManager.NODE_ESC
 
-    /** Current state, for the chrome eye button's icon. */
-    val buttonsVisible: Boolean get() = layoutData.actionBarVisible
-
-    /** Flips "Show Combat Buttons" from outside the editor (the chrome eye button). */
-    fun toggleButtonsVisible(): Boolean {
-        layoutData.actionBarVisible = !layoutData.actionBarVisible
-        editorPanel.findViewWithTag<Switch>("actionBarSwitch")?.isChecked = layoutData.actionBarVisible
+    /** The game reported where the player is (see [NativeBridge.onCombatState]); call on the UI thread. */
+    fun onCombatState(state: Int) {
+        val show = TouchControlManager.combatButtonsShown(state)
+        if (layoutData.actionBarVisible == show) return
+        layoutData.actionBarVisible = show
         applyControlAppearance()
-        TouchControlManager.saveLayout(context, layoutData)
-        return layoutData.actionBarVisible
     }
 
     /** Flips "Show Controls" from outside the editor (the chrome Show Controls button). */
@@ -595,20 +586,17 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     private fun applyPlayModeAppearance(view: BaseTouchControl, enabled: Boolean) {
         val shown = view.node.visible && !isHiddenByShowButtons(view.node)
-        view.visibility = if (enabled && shown) View.VISIBLE else View.GONE
+        // Show Controls off leaves ESC up: it is the way out of a menu, and the eye button is no reason to lose it.
+        val up = enabled || view.node.id == TouchControlManager.NODE_ESC
+        view.visibility = if (up && shown) View.VISIBLE else View.GONE
         view.alpha = layoutData.globalOpacity
     }
 
     var opacityChangeListener: ((Float) -> Unit)? = null
 
-    /** Notified when "Show Combat Buttons" changes, so the chrome eye icon can follow. */
-    var buttonsVisibleChangeListener: ((Boolean) -> Unit)? = null
-
     /**
-     * Notified with whether the keyboard and eye buttons should be on screen: they follow
-     * "Show Controls", since both only act on the touch controls, but stay up while the
-     * layout is being edited so they can be dragged. The gear is deliberately left out --
-     * it is the only way back into the editor to turn the controls on again.
+     * Notified with whether the controls are on, so the chrome eye icon can follow. The keyboard, gear and eye
+     * buttons stay on screen either way.
      */
     var controlsEnabledChangeListener: ((Boolean) -> Unit)? = null
 
@@ -826,7 +814,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     /** Replaces the layout wholesale (Reset, or a preset/import from the layout library). */
     fun applyLayout(data: TouchLayoutData) {
         val previousRenderScale = layoutData.renderScale
-        // "Show Combat Buttons" belongs to the session: a reset, preset or import does not flip it.
+        // Whether the combat buttons show follows the game, not the layout: a reset, preset or import does not flip it.
         data.actionBarVisible = layoutData.actionBarVisible
         layoutData = data
         selectView(null)
@@ -835,7 +823,6 @@ class TouchControlOverlay @JvmOverloads constructor(
 
         // Refresh the global controls to reflect the restored defaults.
         editorPanel.findViewWithTag<Switch>("enableSwitch")?.isChecked = layoutData.controlsEnabled
-        editorPanel.findViewWithTag<Switch>("actionBarSwitch")?.isChecked = layoutData.actionBarVisible
         // Moving the slider fires its listener, which rounds the opacity to a whole slider step;
         // put the exact value back so a preset or import keeps what it said.
         val exactOpacity = layoutData.globalOpacity

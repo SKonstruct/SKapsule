@@ -85,6 +85,7 @@
     <string name="unknown_error">Nieznany błąd</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">Stworzono z \u2665\uFE0E przez SirDank</string>
+    <string name="credit_try_skradle">Masz komputer? Wypróbuj SKradle!</string>
     <string name="sidebar_check_updates">Sprawdź aktualizacje</string>
     <string name="mods_game_running">Najpierw zamknij grę: mody modyfikują aktualnie otwarte pliki.</string>
     <string name="update_download_failed">Nie udało się pobrać aktualizacji. Sprawdź połączenie i spróbuj ponownie.</string>
@@ -150,7 +151,6 @@
     <string name="donate_description">Wesprzyj SKapsule na Buy Me a Coffee</string>
     <string name="news_image_description">Baner ogłoszenia</string>
     <string name="chrome_edit_layout">Edytuj układ</string>
-    <string name="chrome_toggle_buttons">Pokaż lub ukryj przyciski</string>
     <string name="chrome_toggle_controls">Pokaż lub ukryj sterowanie</string>
     <string name="reset_default">Przywróć domyślne</string>
     <string name="sidebar_edit_controls">Edytuj sterowanie</string>

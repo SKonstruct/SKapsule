@@ -138,6 +138,28 @@ object NativeBridge {
         bootListener?.onRenderReady()
     }
 
+    // --- JVM/native -> where the player is ------------------------------------------
+    // The bootstrap rewrites the game's place config so it learns when a level is entered or left.
+
+    /** No report yet, or the hook could not be installed: the combat buttons then follow Show Controls alone. */
+    const val COMBAT_UNKNOWN = -1
+    const val COMBAT_OUT = 0
+    const val COMBAT_IN = 1
+
+    @Volatile
+    var combatState: Int = COMBAT_UNKNOWN
+        private set
+
+    @Volatile
+    var combatListener: ((Int) -> Unit)? = null
+
+    /** Native -> [COMBAT_IN] in a level, [COMBAT_OUT] in town or a menu, [COMBAT_UNKNOWN] when the hook failed. */
+    @JvmStatic
+    fun onCombatState(state: Int) {
+        combatState = if (state == COMBAT_IN || state == COMBAT_OUT) state else COMBAT_UNKNOWN
+        combatListener?.invoke(combatState)
+    }
+
     // --- JVM/native -> the game's own mouse cursor --------------------------------
     // The game's cursor is window-cursor art (RGBA pixels and a hotspot) that the GLFW shim in the bootstrap hands to
     // native when the game selects it; native passes it here and GameActivity draws it, if the user switched the

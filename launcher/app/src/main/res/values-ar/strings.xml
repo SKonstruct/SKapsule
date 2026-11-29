@@ -85,6 +85,7 @@
     <string name="unknown_error">خطأ غير معروف</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">صُنع بـ \u2665\uFE0E بواسطة SirDank</string>
+    <string name="credit_try_skradle">هل لديك حاسوب؟ جرّب SKradle!</string>
     <string name="sidebar_check_updates">التحقق من وجود تحديثات</string>
     <string name="mods_game_running">أغلق اللعبة أولاً: تُعدّل التعديلات ملفات قيد الاستخدام.</string>
     <string name="update_download_failed">تعذر تنزيل التحديث. تحقق من اتصالك وحاول مرة أخرى.</string>
@@ -150,7 +151,6 @@
     <string name="donate_description">ادعم SKapsule على Buy Me a Coffee</string>
     <string name="news_image_description">شعار الإعلان</string>
     <string name="chrome_edit_layout">تعديل المخطط</string>
-    <string name="chrome_toggle_buttons">إظهار أو إخفاء الأزرار</string>
     <string name="chrome_toggle_controls">إظهار أو إخفاء عناصر التحكم</string>
     <string name="reset_default">إعادة التعيين إلى الافتراضي</string>
     <string name="sidebar_edit_controls">تعديل عناصر التحكم</string>

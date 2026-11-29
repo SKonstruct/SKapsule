@@ -85,6 +85,7 @@
     <string name="unknown_error">Tundmatu viga</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">Loodud südamest \u2665\uFE0E poolt SirDank</string>
+    <string name="credit_try_skradle">On PC? Proovi SKradle\'i!</string>
     <string name="sidebar_check_updates">Otsi värskendusi</string>
     <string name="mods_game_running">Sulge esmalt mäng: modid muudavad faile, mis on parajasti avatud.</string>
     <string name="update_download_failed">Värskendust ei õnnestunud alla laadida. Kontrolli ühendust ja proovi uuesti.</string>
@@ -150,7 +151,6 @@
     <string name="donate_description">Toeta SKapsule\'i Buy Me a Coffee kaudu</string>
     <string name="news_image_description">Teadaande bänner</string>
     <string name="chrome_edit_layout">Muuda paigutust</string>
-    <string name="chrome_toggle_buttons">Kuva või peida nupud</string>
     <string name="chrome_toggle_controls">Kuva või peida juhtnupud</string>
     <string name="reset_default">Lähtesta vaikeväärtusele</string>
     <string name="sidebar_edit_controls">Muuda juhtnuppe</string>

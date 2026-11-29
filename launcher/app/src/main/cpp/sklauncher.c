@@ -726,6 +726,7 @@ static jmethodID g_nb_sign_in_password_requested; // signInPasswordRequested()Z
 static jmethodID g_nb_take_credentials;  // takeSignInCredentials()Ljava/lang/String;
 static jmethodID g_nb_take_guard_code;   // takeSignInGuardCode()Ljava/lang/String;
 static jmethodID g_nb_cursor_image;   // onCursorImage(II[BII)V
+static jmethodID g_nb_combat_state;   // onCombatState(I)V
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     g_art_vm = vm;
@@ -754,6 +755,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
         g_nb_take_guard_code  = (*env)->GetStaticMethodID(env, cls, "takeSignInGuardCode",
                                                           "()Ljava/lang/String;");
         g_nb_cursor_image  = (*env)->GetStaticMethodID(env, cls, "onCursorImage", "(II[BII)V");
+        g_nb_combat_state  = (*env)->GetStaticMethodID(env, cls, "onCombatState", "(I)V");
         (*env)->DeleteLocalRef(env, cls);
         LOGI("JNI_OnLoad: cached NativeBridge boot-overlay + Steam sign-in callbacks");
     } else {
@@ -821,11 +823,24 @@ static void art_render_ready(void) {
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
 }
 
+static void art_combat_state(jint state) {
+    JNIEnv *env = art_env();
+    if (!env || !g_nb_cls || !g_nb_combat_state) return;
+    (*env)->CallStaticVoidMethod(env, g_nb_cls, g_nb_combat_state, state);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
 static void art_keep_alive(jboolean active) {
     JNIEnv *env = art_env();
     if (!env || !g_nb_cls || !g_nb_keep_alive) return;
     (*env)->CallStaticVoidMethod(env, g_nb_cls, g_nb_keep_alive, active);
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
+// HotSpot-registered native: SkBootstrap.nativeCombatState(int): 0 not in a level, 1 in a level, -1 hook unavailable.
+static void JNICALL sk_native_combat_state(JNIEnv *env, jclass thiz, jint state) {
+    (void)env; (void)thiz;
+    art_combat_state(state);
 }
 
 // HotSpot-registered native: SkBootstrap.nativeSteamKeepAlive(boolean) toggles
@@ -1242,6 +1257,8 @@ static void *jvm_thread_main(void *arg) {
                   (void *)sk_native_boot_failed },
                 { "nativeSteamKeepAlive", "(Z)V",
                   (void *)sk_native_steam_keep_alive },
+                { "nativeCombatState", "(I)V",
+                  (void *)sk_native_combat_state },
                 { "nativeShowSignIn", "(Ljava/lang/String;Ljava/lang/String;)V",
                   (void *)sk_native_show_sign_in },
                 { "nativeHideSignIn", "()V",

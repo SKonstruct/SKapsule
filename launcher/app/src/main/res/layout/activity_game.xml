@@ -61,19 +61,6 @@
         android:focusable="false"
         android:contentDescription="@string/chrome_toggle_controls" />
 
-    <ImageButton
-        android:id="@+id/btn_toggle_buttons"
-        android:layout_width="@dimen/chrome_button_size"
-        android:layout_height="@dimen/chrome_button_size"
-        android:layout_gravity="top|start"
-        android:background="@drawable/bg_chrome_button"
-        android:padding="10dp"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_sword"
-        android:alpha="0.55"
-        android:focusable="false"
-        android:contentDescription="@string/chrome_toggle_buttons" />
-
     <!-- FPS counter: a native view above the game, so the game's own screenshots never contain it.
          Centred at the top by GameActivity.positionFpsCounter; fed from the swap hook's frame count. -->
     <TextView

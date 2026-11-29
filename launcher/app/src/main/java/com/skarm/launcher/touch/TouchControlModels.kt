@@ -63,8 +63,8 @@ data class TouchLayoutData(
     var globalOpacity: Float = TouchControlManager.DEFAULT_OPACITY,
     var controlsEnabled: Boolean = true,
     /**
-     * "Show Combat Buttons". Not saved: every start of the app begins with the buttons hidden (only ESC and the
-     * sticks show), and the eye button or the switch brings them back for that session.
+     * Whether the combat buttons show: true in a level (or when the game cannot say where the player is). Not saved:
+     * it follows the game ([TouchControlManager.combatButtonsShown]), and out of a level only ESC and the sticks show.
      */
     @Transient var actionBarVisible: Boolean = false,
     /**
@@ -81,6 +81,8 @@ data class TouchLayoutData(
 )
 
 object TouchControlManager {
+    /** [NativeBridge.COMBAT_OUT] is the only state that hides the combat buttons: unknown must not leave a player without them. */
+    fun combatButtonsShown(state: Int): Boolean = state != 0
     private const val TAG = "TouchControlManager"
     private const val PREFS_NAME = "touch_controls_prefs"
     private const val KEY_LAYOUT_DATA = "layout_data"
@@ -100,7 +102,7 @@ object TouchControlManager {
     // SK's own UI stops laying out -- character select never appears. 578 px worked,
     // 540 did not, so the floor sits above that with room to spare.
     /** Fully transparent controls are unusable, and Gson zero-fills a missing field. */
-    /** The one button "Show Combat Buttons" never hides. */
+    /** The one button that is never hidden outside a level, nor by Show Controls. */
     const val NODE_ESC = "btn_esc"
 
     /** ESC's default centre; the chrome row (gear, keyboard, eye) sits on the same line to its right. */
