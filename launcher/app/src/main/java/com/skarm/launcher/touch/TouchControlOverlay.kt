@@ -3,6 +3,7 @@ package com.skarm.launcher.touch
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.util.SparseArray
 import android.view.Gravity
@@ -10,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Switch
@@ -17,6 +19,8 @@ import android.widget.TextView
 import com.skarm.launcher.GfxSettings
 import com.skarm.launcher.NativeBridge
 import com.skarm.launcher.R
+import java.util.Locale
+import kotlin.math.roundToInt
 
 class TouchControlOverlay @JvmOverloads constructor(
     context: Context,
@@ -74,12 +78,13 @@ class TouchControlOverlay @JvmOverloads constructor(
     // Cached node settings views for fast updates
     private var cachedNodeTitle: TextView? = null
     private var cachedVisibleSwitch: Switch? = null
+    private var cachedAutoRotateSwitch: Switch? = null
     private var cachedScaleLabel: TextView? = null
     private var cachedScaleSlider: SeekBar? = null
 
     // Reset Layout double-tap gate
-    private lateinit var resetDefaultColor: android.content.res.ColorStateList
     private var resetArmed = false
+    private var resetDotAnimator: android.animation.ObjectAnimator? = null
     private val resetDisarm = Runnable {
         resetArmed = false
         updateResetButton()
@@ -99,13 +104,6 @@ class TouchControlOverlay @JvmOverloads constructor(
 
             val panel = this
 
-            // Global Settings
-            val globalTitle = TextView(context).apply {
-                text = "Global Settings"
-                setTextColor(Color.WHITE)
-            }
-            addView(globalTitle)
-
             val enableSwitch = Switch(context).apply {
                 text = "Show Controls"
                 setTextColor(Color.WHITE)
@@ -119,7 +117,7 @@ class TouchControlOverlay @JvmOverloads constructor(
             addView(enableSwitch)
 
             val actionBarSwitch = Switch(context).apply {
-                text = "Show Buttons"
+                text = "Show Combat Buttons"
                 setTextColor(Color.WHITE)
                 tag = "actionBarSwitch"
                 isChecked = layoutData.actionBarVisible
@@ -131,11 +129,7 @@ class TouchControlOverlay @JvmOverloads constructor(
             }
             addView(actionBarSwitch)
 
-            val opacityLabel = TextView(context).apply {
-                text = "Opacity"
-                setTextColor(Color.WHITE)
-            }
-            addView(opacityLabel)
+            val opacityLabel = whiteText(opacityText()).apply { tag = "opacityLabel" }
             val opacitySlider = SeekBar(context).apply {
                 max = 100
                 tag = "opacitySlider"
@@ -143,22 +137,26 @@ class TouchControlOverlay @JvmOverloads constructor(
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                         layoutData.globalOpacity = progressToOpacity(progress)
+                        refreshSliderLabels()
                         applyControlAppearance()
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                 })
             }
-            addView(opacitySlider)
+            addSliderRow(this, opacityLabel, opacitySlider) {
+                // The slider rounds to a whole step; put the exact default back, as applyLayout does.
+                val exact = TouchControlManager.createDefaultLayout().globalOpacity
+                opacitySlider.progress = opacityToProgress(exact)
+                layoutData.globalOpacity = exact
+                refreshSliderLabels()
+                applyControlAppearance()
+            }
 
             // Resolution (render scale): lower = the game renders fewer pixels and
             // the display upscales, making the HUD/UI physically larger and easier
-            // to touch on high-DPI screens. 0 -> 0.5x, 100 -> 1.0x.
-            val resolutionLabel = TextView(context).apply {
-                text = "Resolution"
-                setTextColor(Color.WHITE)
-            }
-            addView(resolutionLabel)
+            // to touch on high-DPI screens. 0 -> MIN_RENDER_SCALE, 100 -> 1.0x.
+            val resolutionLabel = whiteText(resolutionText()).apply { tag = "resolutionLabel" }
             val resolutionSlider = SeekBar(context).apply {
                 max = 100
                 tag = "resolutionSlider"
@@ -168,6 +166,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                         // Track the value live, but defer the (surface-rebuilding)
                         // apply to release so a drag doesn't thrash the EGL surface.
                         layoutData.renderScale = progressToRenderScale(progress)
+                        refreshSliderLabels()
                         updateGfxEnabled(panel)
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -176,9 +175,19 @@ class TouchControlOverlay @JvmOverloads constructor(
                     }
                 })
             }
-            addView(resolutionSlider)
+            addSliderRow(this, resolutionLabel, resolutionSlider) {
+                // Setting the progress from code does not fire onStopTrackingTouch, so apply it here.
+                val before = layoutData.renderScale
+                val default = TouchControlManager.createDefaultLayout().renderScale
+                resolutionSlider.progress = renderScaleToProgress(default)
+                layoutData.renderScale = default
+                refreshSliderLabels()
+                updateGfxEnabled(panel)
+                if (default != before) renderScaleChangeListener?.invoke(default)
+            }
 
-            // Avoid screen edges: the same setting as the launcher's sidebar (GfxSettings), applied to the game live.
+            // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
+            // Avoid screen edges: applied to the game live.
             addView(
                 Switch(context).apply {
                     text = context.getString(R.string.pref_avoid_edges)
@@ -192,7 +201,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                 },
             )
 
-            // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
             val fpsSwitch = Switch(context).apply {
                 text = context.getString(R.string.gfx_show_fps)
                 setTextColor(Color.WHITE)
@@ -217,21 +225,11 @@ class TouchControlOverlay @JvmOverloads constructor(
             }
             addView(cursorSwitch)
 
-            val sharpenLabel = TextView(context).apply {
-                setTextColor(Color.WHITE)
-                tag = "sharpenLabel"
-                text = sharpenText(GfxSettings.sharpenPercent(context))
-            }
-            addView(sharpenLabel)
-            val sharpenRow = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
+            val sharpenLabel = whiteText(sharpenText(GfxSettings.sharpenPercent(context))).apply { tag = "sharpenLabel" }
             val sharpenSlider = SeekBar(context).apply {
                 max = GfxSettings.MAX_SHARPEN
                 tag = "sharpenSlider"
                 progress = GfxSettings.sharpenPercent(context)
-                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                         sharpenLabel.text = sharpenText(progress)
@@ -244,18 +242,11 @@ class TouchControlOverlay @JvmOverloads constructor(
                     }
                 })
             }
-            sharpenRow.addView(sharpenSlider)
-            sharpenRow.addView(
-                Button(context).apply {
-                    text = context.getString(R.string.gfx_sharpen_reset)
-                    setOnClickListener {
-                        sharpenSlider.progress = 0
-                        GfxSettings.setSharpenPercent(context, 0)
-                        gfxChangeListener?.invoke()
-                    }
-                },
-            )
-            addView(sharpenRow)
+            addSliderRow(this, sharpenLabel, sharpenSlider) {
+                sharpenSlider.progress = 0
+                GfxSettings.setSharpenPercent(context, 0)
+                gfxChangeListener?.invoke()
+            }
 
             val sharpHudSwitch = Switch(context).apply {
                 text = context.getString(R.string.gfx_sharp_hud)
@@ -270,27 +261,47 @@ class TouchControlOverlay @JvmOverloads constructor(
             addView(sharpHudSwitch)
             updateGfxEnabled(panel)
 
-            // Layout library: presets, export, import. The host Activity provides it (it needs
-            // the file pickers of an Activity), so the button stays hidden until a host sets one.
-            val layoutsButton = Button(context).apply {
-                text = context.getString(R.string.layouts_button)
+            // Layouts (presets, export, import) and Reset Layout share a row. The host Activity provides the
+            // library (it needs the file pickers of an Activity), so Layouts stays hidden until a host sets one,
+            // and Reset then takes the whole row.
+            val layoutsButton = brandButton(context.getString(R.string.layouts_button), filled = false).apply {
                 tag = "layoutsButton"
                 visibility = View.GONE
                 setOnClickListener { layoutLibraryRequestListener?.invoke() }
             }
-            addView(layoutsButton)
-
-            // Reset Layout (double-tap gated so a stray tap doesn't wipe work)
-            val resetButton = Button(context).apply {
+            // Reset Layout is double-tap gated so a stray tap doesn't wipe work.
+            val resetButton = brandButton(resetLabel(), filled = defaultIsNewer()).apply {
                 tag = "resetButton"
-                resetDefaultColor = textColors
-                // Not updateResetButton(): editorPanel is still being built.
-                text = resetLabel()
-                if (defaultIsNewer()) setTextColor(HudPalette.NEW_MARK)
                 setOnClickListener { handleResetTap(this) }
             }
-            addView(resetButton)
-
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(8), 0, 0)
+                    addView(layoutsButton, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+                    // A dot flashes in the corner while the default has changed since this layout was made.
+                    addView(
+                        FrameLayout(context).apply {
+                            addView(resetButton, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                            addView(
+                                View(context).apply {
+                                    tag = "resetDot"
+                                    background = GradientDrawable().apply {
+                                        shape = GradientDrawable.OVAL
+                                        setColor(Color.WHITE)
+                                    }
+                                    visibility = View.GONE
+                                },
+                                LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply {
+                                    topMargin = dp(6)
+                                    marginEnd = dp(6)
+                                },
+                            )
+                        },
+                        LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                },
+            )
         }
 
         editorScroll = android.widget.ScrollView(context).apply {
@@ -305,8 +316,8 @@ class TouchControlOverlay @JvmOverloads constructor(
             addView(editorPanel)
         }
 
-        // The selected control's dialog: its own small panel, docked away from the control (see
-        // dockNodePanel) so the control being dragged is never under it. Edit page only.
+        // The selected control's dialog: its own small panel, docked at the middle of the screen or as near to
+        // it as the control being dragged allows (see dockNodePanel). Edit page only.
         val density = resources.displayMetrics.density
         nodePanel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -326,16 +337,23 @@ class TouchControlOverlay @JvmOverloads constructor(
                     }
                 }
             }.also { addView(it) }
-            cachedScaleLabel = TextView(context).apply {
-                text = "Scale"
+            // Left stick only: whether the stick turns the player towards where it moves them.
+            cachedAutoRotateSwitch = Switch(context).apply {
+                text = "Auto rotate player"
                 setTextColor(Color.WHITE)
+                visibility = View.GONE
+                setOnCheckedChangeListener { _, isChecked ->
+                    selectedView?.node?.autoRotate = isChecked
+                }
             }.also { addView(it) }
-            cachedScaleSlider = SeekBar(context).apply {
+            val scaleLabel = whiteText("Scale").also { cachedScaleLabel = it }
+            val scaleSlider = SeekBar(context).apply {
                 max = 200 // 0.5x to 2.5x
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                         selectedView?.let {
                             it.node.scale = 0.5f + (progress / 100f)
+                            scaleLabel.text = scaleText(it.node.scale)
                             requestLayout()
                         }
                     }
@@ -347,7 +365,17 @@ class TouchControlOverlay @JvmOverloads constructor(
                         post { dockNodePanel() }
                     }
                 })
-            }.also { addView(it) }
+            }.also { cachedScaleSlider = it }
+            addSliderRow(this, scaleLabel, scaleSlider) {
+                selectedView?.let { view ->
+                    val default = TouchControlManager.createDefaultLayout().nodes.firstOrNull { it.id == view.node.id }?.scale ?: 1f
+                    scaleSlider.progress = ((default - 0.5f) * 100).roundToInt()
+                    view.node.scale = default
+                    scaleLabel.text = scaleText(default)
+                    requestLayout()
+                    post { dockNodePanel() }
+                }
+            }
         }
 
         // Edit | Settings, top centre, while the editor is open. The gear button closes the editor.
@@ -374,6 +402,74 @@ class TouchControlOverlay @JvmOverloads constructor(
         addView(tabStrip)
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
+
+    private fun whiteText(label: String) = TextView(context).apply {
+        text = label
+        setTextColor(Color.WHITE)
+    }
+
+    /**
+     * A slider takes the panel's full width on its own row. Above it, the title (with the current value in it)
+     * on the left and a reset-to-default icon at the far end.
+     */
+    private fun addSliderRow(parent: LinearLayout, title: TextView, slider: SeekBar, onReset: () -> Unit) {
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(title, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(
+                ImageButton(context).apply {
+                    setImageResource(R.drawable.ic_reset)
+                    setBackgroundColor(Color.TRANSPARENT)
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    contentDescription = context.getString(R.string.reset_default)
+                    setOnClickListener { onReset() }
+                },
+                LinearLayout.LayoutParams(dp(36), dp(36)),
+            )
+        }
+        parent.addView(header)
+        parent.addView(slider, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** The panel's text buttons in the brand colours: outlined, or filled when they need attention. */
+    private fun brandButton(label: String, filled: Boolean) = Button(context).apply {
+        text = label
+        isAllCaps = false
+        textSize = 13f
+        minWidth = 0
+        minHeight = 0
+        maxLines = 2
+        gravity = Gravity.CENTER
+        setPadding(dp(8), dp(10), dp(8), dp(10))
+        styleBrandButton(this, filled)
+    }
+
+    private fun styleBrandButton(button: Button, filled: Boolean) {
+        val pink = context.getColor(R.color.brand_pink)
+        button.background = GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            if (filled) setColor(pink) else {
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), pink)
+            }
+        }
+        button.setTextColor(if (filled) Color.WHITE else context.getColor(R.color.brand_pink_text))
+    }
+
+    private fun opacityText() = "Opacity: ${(layoutData.globalOpacity * 100).roundToInt()}%"
+
+    private fun resolutionText() = "Resolution: ${(layoutData.renderScale * 100).roundToInt()}%"
+
+    private fun scaleText(scale: Float) = "Scale: ${String.format(Locale.ROOT, "%.1f", scale)}x"
+
+    private fun refreshSliderLabels() {
+        editorPanel.findViewWithTag<TextView>("opacityLabel")?.text = opacityText()
+        editorPanel.findViewWithTag<TextView>("resolutionLabel")?.text = resolutionText()
+    }
+
     private fun sharpenText(percent: Int): String =
         if (percent <= 0) context.getString(R.string.gfx_sharpen_off) else context.getString(R.string.gfx_sharpen_value, percent)
 
@@ -394,6 +490,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         cancelActivePointers()
         controlViews.forEach { removeView(it) }
         controlViews.clear()
+        StrafeInput.reset()
 
         for (node in layoutData.nodes) {
             val view = when (node.type) {
@@ -417,7 +514,7 @@ class TouchControlOverlay @JvmOverloads constructor(
      * mode restores the user's chosen global opacity (and hides hidden controls).
      */
     /**
-     * "Show Buttons" off hides every button except ESC. The joysticks are not buttons so
+     * "Show Combat Buttons" off hides every button except ESC. The joysticks are not buttons so
      * they stay, and ESC stays because without a hardware keyboard it is the only way out
      * of a menu.
      */
@@ -429,7 +526,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     /** Current state, for the chrome eye button's icon. */
     val buttonsVisible: Boolean get() = layoutData.actionBarVisible
 
-    /** Flips "Show Buttons" from outside the editor (the chrome eye button). */
+    /** Flips "Show Combat Buttons" from outside the editor (the chrome eye button). */
     fun toggleButtonsVisible(): Boolean {
         layoutData.actionBarVisible = !layoutData.actionBarVisible
         editorPanel.findViewWithTag<Switch>("actionBarSwitch")?.isChecked = layoutData.actionBarVisible
@@ -438,11 +535,20 @@ class TouchControlOverlay @JvmOverloads constructor(
         return layoutData.actionBarVisible
     }
 
+    /** Flips "Show Controls" from outside the editor (the chrome Show Controls button). */
+    fun toggleControlsEnabled(): Boolean {
+        layoutData.controlsEnabled = !layoutData.controlsEnabled
+        editorPanel.findViewWithTag<Switch>("enableSwitch")?.isChecked = layoutData.controlsEnabled
+        applyControlAppearance()
+        TouchControlManager.saveLayout(context, layoutData)
+        return layoutData.controlsEnabled
+    }
+
     private fun applyControlAppearance() {
         val enabled = layoutData.controlsEnabled
         if (!enabled) cancelActivePointers()
         for (view in controlViews) {
-            // The Settings page shows the controls as they play, so opacity and Show Buttons can be judged.
+            // The Settings page shows the controls as they play, so opacity and Show Combat Buttons can be judged.
             if (inEditMode && page == EditorPage.EDIT) {
                 applyEditModeAppearance(view)
             } else {
@@ -483,7 +589,7 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     var opacityChangeListener: ((Float) -> Unit)? = null
 
-    /** Notified when "Show Buttons" changes, so the chrome eye icon can follow. */
+    /** Notified when "Show Combat Buttons" changes, so the chrome eye icon can follow. */
     var buttonsVisibleChangeListener: ((Boolean) -> Unit)? = null
 
     /**
@@ -635,6 +741,7 @@ class TouchControlOverlay @JvmOverloads constructor(
             // First tap: arm and wait for a confirming second tap.
             resetArmed = true
             button.text = RESET_CONFIRM_LABEL
+            styleBrandButton(button, filled = true)
             removeCallbacks(resetDisarm)
             postDelayed(resetDisarm, RESET_CONFIRM_WINDOW_MS)
         }
@@ -645,14 +752,45 @@ class TouchControlOverlay @JvmOverloads constructor(
     /** True while this layout was made from an older default than the app now ships. */
     private fun defaultIsNewer() = layoutData.defaultVersion < TouchControlManager.DEFAULT_LAYOUT_VERSION
 
-    /** Reset Layout's label, marked when the default has changed since this layout was made or reset. */
-    private fun resetLabel() = if (defaultIsNewer()) RESET_LABEL_NEW else RESET_LABEL
+    private fun resetLabel() = RESET_LABEL
+
+    /** The corner dot flashes while the default is newer, and is gone (and stopped) otherwise. */
+    private fun updateResetDot() {
+        val dot = editorPanel.findViewWithTag<View>("resetDot") ?: return
+        if (defaultIsNewer()) {
+            dot.visibility = View.VISIBLE
+            if (resetDotAnimator == null) {
+                resetDotAnimator = android.animation.ObjectAnimator.ofFloat(dot, View.ALPHA, 1f, 0.15f).apply {
+                    duration = 700
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    repeatMode = android.animation.ValueAnimator.REVERSE
+                    start()
+                }
+            }
+        } else {
+            resetDotAnimator?.cancel()
+            resetDotAnimator = null
+            dot.visibility = View.GONE
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        resetDotAnimator?.cancel()
+        resetDotAnimator = null
+        super.onDetachedFromWindow()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateResetDot()
+    }
 
     private fun updateResetButton() {
+        updateResetDot()
         if (resetArmed) return
         editorPanel.findViewWithTag<Button>("resetButton")?.let {
             it.text = resetLabel()
-            if (defaultIsNewer()) it.setTextColor(HudPalette.NEW_MARK) else it.setTextColor(resetDefaultColor)
+            styleBrandButton(it, filled = defaultIsNewer())
         }
     }
 
@@ -663,7 +801,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     /** Replaces the layout wholesale (Reset, or a preset/import from the layout library). */
     fun applyLayout(data: TouchLayoutData) {
         val previousRenderScale = layoutData.renderScale
-        // "Show Buttons" belongs to the session: a reset, preset or import does not flip it.
+        // "Show Combat Buttons" belongs to the session: a reset, preset or import does not flip it.
         data.actionBarVisible = layoutData.actionBarVisible
         layoutData = data
         selectView(null)
@@ -680,6 +818,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         layoutData.globalOpacity = exactOpacity
         editorPanel.findViewWithTag<SeekBar>("resolutionSlider")?.progress =
             renderScaleToProgress(layoutData.renderScale)
+        refreshSliderLabels()
         updateGfxEnabled(editorPanel)
         // In game this resizes the surface, so only when the scale actually changed: a preset
         // keeps the current one, Reset may not.
@@ -883,6 +1022,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                             cursorButton,
                         )
                     }
+                    StrafeInput.reassert()
                 }
                 return true
             }
@@ -993,7 +1133,12 @@ class TouchControlOverlay @JvmOverloads constructor(
             val node = selected.node
             nodeTitle.text = "Settings: ${node.label.ifEmpty { node.id }}"
             visibleSwitch.isChecked = node.visible
-            scaleSlider.progress = ((node.scale - 0.5f) * 100).toInt()
+            cachedAutoRotateSwitch?.apply {
+                visibility = if (node.type == ControlType.JOYSTICK_LEFT) View.VISIBLE else View.GONE
+                isChecked = node.autoRotate
+            }
+            scaleSlider.progress = ((node.scale - 0.5f) * 100).roundToInt()
+            cachedScaleLabel?.text = scaleText(node.scale)
             nodePanel.visibility = View.VISIBLE
             dockNodePanel()
         } else {
@@ -1001,7 +1146,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         }
     }
 
-    /** Puts the selected control's dialog at the top right, below the standalone editor's Done button (DialogDock). */
+    /** Puts the selected control's dialog at the middle of the screen, or nearest to it clear of the control (DialogDock). */
     private fun dockNodePanel() {
         if (selectedView == null) return
         if (nodePanel.visibility != View.VISIBLE || width == 0 || height == 0) return
@@ -1015,11 +1160,18 @@ class TouchControlOverlay @JvmOverloads constructor(
             Box(width / 2f - 160 * d, 0f, width / 2f + 160 * d, 64 * d),
             Box(width - 140 * d, 0f, width.toFloat(), 80 * d),
         )
+        val control = selectedView ?: return
         val (x, y) = DialogDock.place(
             screenW = width.toFloat(),
             screenH = height.toFloat(),
             dialogW = nodePanel.measuredWidth.toFloat(),
             dialogH = nodePanel.measuredHeight.toFloat(),
+            avoid = Box(
+                control.left + control.translationX,
+                control.top + control.translationY,
+                control.right + control.translationX,
+                control.bottom + control.translationY,
+            ),
             reserved = reserved,
             margin = 12 * d,
             gap = 12 * d,
@@ -1031,7 +1183,6 @@ class TouchControlOverlay @JvmOverloads constructor(
     companion object {
         private const val NODE_PANEL_DP = 240
         private const val RESET_LABEL = "Reset Layout"
-        private const val RESET_LABEL_NEW = "Reset Layout  ● New default"
         private const val RESET_CONFIRM_LABEL = "Tap again to confirm"
         private const val RESET_CONFIRM_WINDOW_MS = 2500L
 

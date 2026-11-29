@@ -21,6 +21,9 @@ object NativeBridge {
     /** The graphics pass (cpp/skgfx.c): offscreen on/off, scene scale, sharpening 0..1, Sharp HUD, native window size. */
     external fun setGfxConfig(enabled: Boolean, scale: Float, sharpen: Float, hud: Boolean, nativeWidth: Int, nativeHeight: Int)
 
+    /** The shader effects of the graphics pass (cpp/skgfx.c): on or off. Turning them on also engages the offscreen path. */
+    external fun setGfxFx(on: Boolean)
+
     /** Frames the game has presented so far, for the FPS counter. */
     external fun frameCount(): Long
     external fun onSurfaceDestroyed()

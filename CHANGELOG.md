@@ -7,6 +7,13 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Added
 
+- **Auto rotate player.** A switch in the left stick's dialog, on by default. Off, the stick no longer turns the
+  player towards where it moves them (it holds Strafe while you move). It is saved and travels with shared layouts.
+- **Graphics Settings** in the sidebar, below **Edit Controls**, opens the editor on its Settings page. **Avoid screen
+  edges**, **Show FPS counter**, **Show mouse cursor**, **Sharpening** and **Sharp HUD** are there and no longer repeated in the sidebar.
+- **Shader effects** (experimental, off by default; sidebar > **Shader effects**): ambient occlusion, bloom and colour grading on
+  the 3D scene, never on the HUD, from skgfx. They need OpenGL ES 3 (or the depth-texture extensions) and do nothing on a
+  device without them. Lighter than on desktop (8 occlusion samples, a quarter-size bloom); not yet measured on a phone.
 - **Languages.** The app can be set to Arabic, German, Spanish, Estonian, French, Italian, Japanese, Polish, Brazilian
   Portuguese, Russian and Simplified or Traditional Chinese (sidebar > **Language**, or Android's per-app language
   setting); text not translated yet shows in English. The remaining fixed English texts moved into the string files.
@@ -17,31 +24,30 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **Sharpening.** A slider in the same panel sharpens the picture on its way to the screen, which is what
   you want when **Resolution** is below 100%: the game is drawn smaller and stretched, and sharpening
   brings the edges back. 0% (the default) leaves the picture as it was.
-- **Sharp HUD (experimental).** Below 100% resolution the HUD is drawn small and stretched too, so its text
+- **Sharp HUD.** Below 100% resolution the HUD is drawn small and stretched too, so its text
   is soft. With this on, the scene stays at your resolution and the HUD is drawn at the screen's full
   resolution, so its text is crisp. The HUD is then smaller, so raise the game's own UI scale. Off by default.
 - **Layouts: presets, export and import.** **Layouts…** in the Edit Controls panel keeps named presets of your
   control layout (plus the built-in default), and exports or imports one as a `.json` file through the system
   file picker. A layout exported here imports on SKapsule for iOS, and the other way round. Only the
-  arrangement travels: where each control sits, its size and whether it shows, plus opacity and **Show Buttons**.
+  arrangement travels: where each control sits, its size and whether it shows, plus opacity and **Show Combat Buttons**.
   Resolution and **Show Controls** stay yours, and a file can never change what a control does. Importing saves a
   new preset and asks before applying it.
 - **Mods apply by themselves.** There is no Apply Mods button: when the mods folder changes (a download, or a
   mod you added) or the game updates, SKapsule applies the mods when you open the launcher, and restores the game
   once if you remove every mod. **Remove Mods** is now **Reset Game Files**; the mods already in the folder stay
   unapplied after it until the folder changes.
-- **The game's own mouse cursor.** **Show mouse cursor** in the sidebar and in the editor's Settings tab shows
+- **The game's own mouse cursor.** **Show mouse cursor** in the editor's Settings tab shows
   Spiral Knights' real cursor, the one the game draws on desktop, where the game last saw the pointer. It follows a
   finger, a trackpad or an external mouse, and a mouse's own pointer is hidden while it shows, so there is only one.
   On by default.
-- **Avoid screen edges in the editor.** The Settings tab has the same switch as the sidebar, and it re-insets the
-  game at once.
+- **Avoid screen edges in the editor.** The Settings tab has the switch, and it re-insets the game at once.
 - **A calmer touch-controls editor.** A tab strip at the top switches between **Edit** and **Settings**. On Edit,
   the small dialog for the selected control only appears when something is selected, and it docks away from
   that control so it never covers what you are dragging. Settings shows the full panel with the controls
   visible but untouchable.
   The tab strip is Edit | Settings: the settings button closes the editor.
-- **A tidier sidebar.** The descriptions under **Send crash reports** and **Sharp HUD** are
+- **A tidier sidebar.** The description under **Send crash reports** is
   gone, and the settings sidebar runs to the bottom edge of the screen.
 - **Floating thumb sticks.** Each stick gets a square pad and appears where your thumb lands inside
   it, following the thumb but never leaving the pad, with a faint ghost where it waits. A touch outside the pad
@@ -53,8 +59,6 @@ Notable changes per release. Versions are the git tags the APKs are built from
   game's colours: red for Attack, blue for Defend, light blue for Dodge and yellow (the stun colour) for Bash.
 - **The main screen turns sideways.** It is no longer locked to portrait: in landscape the title and news sit on the
   left and the server, mode and **Launch** on the right.
-- **Graphics settings in the sidebar.** **Show FPS counter**, **Sharpening** and **Sharp HUD** are now also in
-  the Settings sidebar, so you can set them without starting the game. They are the same settings as the in-game panel.
 - **The modpack button says what to do.** It reads **Get SirDank's Modpack**, **Update Modpack** when the modpack
   has changed, or **Modpack up to date**. SKapsule asks GitHub once when it starts.
 - **Memory breakdown in Share Logs.** The once-a-minute memory line now splits the process into Java heap,
@@ -62,6 +66,12 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Fixed
 
+- **Strafe stays on after changing a pet or gear in a level.** The game dropped it after a menu tap while the button
+  still showed it on. After a tap that reaches the game, a latched Strafe is now pressed again. Not yet tried in a level.
+- **Open Steam app opens the Steam app.** It sent the sign-in link to the browser; it now goes to the Steam app
+  first, and to whatever can open the link only if Steam is missing. Not yet tried with Steam installed.
+- **The phone's own pointer is hidden on every control** while the game's cursor shows, not only over the game
+  (One UI drew its pointer over the game's). Not yet tried on a Samsung.
 - **Typing in the game's text boxes works as you type.** The text showed up but did nothing (a search or filter did not
   update, a form did not enable) until Enter or Backspace was pressed. The on-screen keyboard now sends each
   character the way a desktop keyboard does, key press then the character then key release.
@@ -74,6 +84,13 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Changed
 
+- **A button for Show Controls.** An eye beside the settings button turns **Show Controls** on and off, and stays on
+  screen when the controls are off, so they are one tap from coming back. The button for the combat buttons shows a
+  sword while they are shown and a shield while they are hidden. **Show Buttons** is now **Show Combat Buttons**.
+- **The settings panel is easier to use.** Each slider has the panel's full width on its own row, its title shows the
+  current value, and a reset icon at the end puts it back to the default (Opacity, Resolution, Sharpening, and a
+  control's Scale). The heading is gone, **Layouts…** and **Reset Layout** share a row in the SKonstruct colours, and
+  Sharp HUD is no longer marked experimental.
 - **Steam sign-in is a QR code, or your username and password.** The first Steam launch shows a code
   in portrait, before the game turns landscape: scan it with the Steam app on your phone, or tap **Open Steam app** if Steam is on the same device, and
   approve. With no second device to show the code to, tap **Use username and password** and enter your Steam Guard
@@ -85,16 +102,16 @@ Notable changes per release. Versions are the git tags the APKs are built from
   is two columns, the bottom row has one even spacing), the sticks float, and opacity starts at half of the slider
   (it was 40%, then full). Every button, ESC included, is a fifth smaller. **Reset Layout** and new installs get it;
   layouts you already saved keep their positions and opacity, and the smaller buttons apply to them too.
-- **Reset Layout tells you when the default changed.** It reads **Reset Layout ● New default** until you reset (or
+- **Reset Layout tells you when the default changed.** A dot flashes on **Reset Layout** until you reset (or
   load a preset or file), so you can try the new controls when you like.
-- **Show Buttons starts off every time.** Each start of the app begins with only ESC and the sticks showing; the eye
+- **Show Combat Buttons starts off every time.** Each start of the app begins with only ESC and the sticks showing; the eye
   button or the switch brings the buttons back for that session. The choice is no longer saved, and importing a layout
   does not change it.
 - **The Steam sign-in dialog uses the SKonstruct colours** (from the brand tokens), including the new
   username and password form.
-- **The settings, keyboard and eye buttons match the other buttons.** They use the same translucent fill and the same
+- **The settings, Show Controls, combat-buttons and keyboard buttons match the other buttons.** They use the same translucent fill and the same
   opacity, including the boost while you arrange controls. Their default spot moved to the top, level with ESC.
-- **The control editor's dialog is always at the top right**, below the Done button in the standalone editor.
+- **The control editor's dialog opens in the middle of the screen**, or as near to it as it can be while clearing the selected control.
 - **Open Folder goes straight to the Files app**, on the game folder, instead of asking which app to open it with.
 - **The default memory limit for the game is now 1024 MB** (it was 768 MB). It applies if you never changed
   the setting, and it is only a ceiling: the game still starts small and takes what it needs.

@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">Show FPS counter</string>
     <string name="gfx_sharpen_off">Sharpening: off</string>
     <string name="gfx_sharpen_value">Sharpening: %1$d%%</string>
-    <string name="gfx_sharpen_reset">Reset</string>
-    <string name="gfx_sharp_hud">Sharp HUD (experimental)</string>
+    <string name="gfx_sharp_hud">Sharp HUD</string>
+    <string name="gfx_shader_effects">Shader effects (experimental)</string>
     <string name="game_stopped_title">The game stopped</string>
     <string name="game_stopped_message">It hit an error and can\'t continue. Share the log so it can be fixed, then exit and start it again.</string>
     <string name="boot_keep_waiting">Keep waiting</string>
@@ -163,8 +163,11 @@
     <string name="donate_description">Support SKapsule on Buy Me a Coffee</string>
     <string name="news_image_description">Announcement banner</string>
     <string name="chrome_edit_layout">Edit layout</string>
-    <string name="chrome_toggle_buttons">Show or hide buttons</string>
+    <string name="chrome_toggle_buttons">Show or hide combat buttons</string>
+    <string name="chrome_toggle_controls">Show or hide controls</string>
+    <string name="reset_default">Reset to default</string>
     <string name="sidebar_edit_controls">Edit Controls</string>
+    <string name="sidebar_graphics_settings">Graphics Settings</string>
     <string name="editor_done">Done</string>
     <string name="editor_game_running_title">Game is still running</string>
     <string name="editor_game_running_message">Spiral Knights is still open in the background and keeps its own copy of the control layout, so whichever closes last overwrites the other. Exit the game first to be safe.</string>

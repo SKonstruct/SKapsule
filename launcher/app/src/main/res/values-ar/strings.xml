@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">إظهار عداد FPS</string>
     <string name="gfx_sharpen_off">الحدة: معطلة</string>
     <string name="gfx_sharpen_value">الحدة: %1$d%%</string>
-    <string name="gfx_sharpen_reset">إعادة تعيين</string>
-    <string name="gfx_sharp_hud">واجهة مستخدم واضحة (تجريبي)</string>
+    <string name="gfx_sharp_hud">واجهة مستخدم واضحة</string>
+    <string name="gfx_shader_effects">مؤثرات التظليل (تجريبي)</string>
     <string name="game_stopped_title">توقفت اللعبة</string>
     <string name="game_stopped_message">حدث خطأ ولا يمكن المتابعة. شارك السجل لإصلاحه، ثم اخرج وشغّلها مجددًا.</string>
     <string name="boot_keep_waiting">مواصلة الانتظار</string>
@@ -150,7 +150,10 @@
     <string name="news_image_description">شعار الإعلان</string>
     <string name="chrome_edit_layout">تعديل المخطط</string>
     <string name="chrome_toggle_buttons">إظهار أو إخفاء الأزرار</string>
+    <string name="chrome_toggle_controls">إظهار أو إخفاء عناصر التحكم</string>
+    <string name="reset_default">إعادة التعيين إلى الافتراضي</string>
     <string name="sidebar_edit_controls">تعديل عناصر التحكم</string>
+    <string name="sidebar_graphics_settings">إعدادات الرسوميات</string>
     <string name="editor_done">تم</string>
     <string name="editor_game_running_title">اللعبة لا تزال قيد التشغيل</string>
     <string name="editor_game_running_message">لا تزال Spiral Knights مفتوحة في الخلفية وتحتفظ بنسختها الخاصة من مخطط التحكم. اخرج من اللعبة أولاً لتجنب الاستبدال.</string>

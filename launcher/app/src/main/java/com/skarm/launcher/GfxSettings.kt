@@ -20,6 +20,7 @@ object GfxSettings {
     private const val KEY_AVOID_EDGES = "avoid_edges"
     private const val KEY_SHARPEN = "sharpen"
     private const val KEY_SHARP_HUD = "hud"
+    private const val KEY_SHADER_EFFECTS = "fx"
 
     const val MAX_SHARPEN = 100
 
@@ -56,22 +57,33 @@ object GfxSettings {
 
     fun setSharpHud(context: Context, on: Boolean) = write(context, KEY_SHARP_HUD, on.toString())
 
+    /**
+     * The shader effects (ambient occlusion, bloom, colour grading on the 3D scene; cpp/skgfx.c). Off by default and
+     * experimental; they need OpenGL ES 3 or the depth-texture extensions and do nothing without them.
+     */
+    fun shaderEffects(context: Context): Boolean =
+        read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: false
+
+    fun setShaderEffects(context: Context, on: Boolean) = write(context, KEY_SHADER_EFFECTS, on.toString())
+
     /** Sharp HUD only changes anything while the scene is smaller than the window. */
     fun sharpHudApplies(scale: Float): Boolean = scale < FULL_SCALE
 
     /**
-     * Whether the game draws offscreen (sharpening or Sharp HUD asked for) instead of into a surface
-     * the compositor upscales.
+     * Whether the game draws offscreen (sharpening, Sharp HUD or the shader effects asked for) instead of into a
+     * surface the compositor upscales.
      */
-    fun usesOffscreen(scale: Float, sharpenPercent: Int, sharpHud: Boolean): Boolean =
-        sharpenPercent > 0 || (sharpHud && sharpHudApplies(scale))
+    fun usesOffscreen(scale: Float, sharpenPercent: Int, sharpHud: Boolean, shaderEffects: Boolean = false): Boolean =
+        sharpenPercent > 0 || (sharpHud && sharpHudApplies(scale)) || shaderEffects
 
     /**
      * The size the game should believe its window is, for a native window of [width] x [height] and
-     * the offscreen path on. Sharp HUD lays the game out at the full size; otherwise it is the scene's.
+     * the offscreen path on. Sharp HUD and the shader effects (which keep the HUD out of the effects) lay the game out
+     * at the full size; otherwise it is the scene's.
      */
-    fun gameSize(width: Int, height: Int, scale: Float, sharpHud: Boolean): Pair<Int, Int> =
-        if (sharpHud && sharpHudApplies(scale)) Pair(width, height) else Pair(scaled(width, scale), scaled(height, scale))
+    fun gameSize(width: Int, height: Int, scale: Float, sharpHud: Boolean, shaderEffects: Boolean = false): Pair<Int, Int> =
+        if ((sharpHud && sharpHudApplies(scale)) || shaderEffects) Pair(width, height)
+        else Pair(scaled(width, scale), scaled(height, scale))
 
     /** As the native pass rounds it: per mille, half up, at least 1. */
     fun scaled(size: Int, scale: Float): Int {

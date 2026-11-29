@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">Показывать счетчик FPS</string>
     <string name="gfx_sharpen_off">Резкость: выкл</string>
     <string name="gfx_sharpen_value">Резкость: %1$d%%</string>
-    <string name="gfx_sharpen_reset">Сбросить</string>
-    <string name="gfx_sharp_hud">Четкий интерфейс (эксперим.)</string>
+    <string name="gfx_sharp_hud">Четкий интерфейс</string>
+    <string name="gfx_shader_effects">Шейдерные эффекты (эксперим.)</string>
     <string name="game_stopped_title">Игра остановлена</string>
     <string name="game_stopped_message">Произошла ошибка, продолжение невозможно. Поделитесь журналом для устранения неполадок, затем выйдите и запустите снова.</string>
     <string name="boot_keep_waiting">Продолжать ожидание</string>
@@ -150,7 +150,10 @@
     <string name="news_image_description">Баннер объявления</string>
     <string name="chrome_edit_layout">Изменить раскладку</string>
     <string name="chrome_toggle_buttons">Показать/скрыть кнопки</string>
+    <string name="chrome_toggle_controls">Показать/скрыть управление</string>
+    <string name="reset_default">Сбросить по умолчанию</string>
     <string name="sidebar_edit_controls">Настройка управления</string>
+    <string name="sidebar_graphics_settings">Настройки графики</string>
     <string name="editor_done">Готово</string>
     <string name="editor_game_running_title">Игра все еще запущена</string>
     <string name="editor_game_running_message">Spiral Knights работает в фоновом режиме и сохраняет свою копию раскладки. Во избежание перезаписи закройте игру сначала.</string>

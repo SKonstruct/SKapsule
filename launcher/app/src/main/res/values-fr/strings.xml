@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">Afficher le compteur de FPS</string>
     <string name="gfx_sharpen_off">Netteté : désactivée</string>
     <string name="gfx_sharpen_value">Netteté : %1$d%%</string>
-    <string name="gfx_sharpen_reset">Réinitialiser</string>
-    <string name="gfx_sharp_hud">HUD net (expérimental)</string>
+    <string name="gfx_sharp_hud">HUD net</string>
+    <string name="gfx_shader_effects">Effets de shaders (expérimental)</string>
     <string name="game_stopped_title">Le jeu s\'est arrêté</string>
     <string name="game_stopped_message">Une erreur est survenue et le jeu ne peut pas continuer. Partagez le journal pour corriger le problème, puis quittez et relancez.</string>
     <string name="boot_keep_waiting">Continuer d\'attendre</string>
@@ -150,7 +150,10 @@
     <string name="news_image_description">Bannière d\'annonce</string>
     <string name="chrome_edit_layout">Modifier la disposition</string>
     <string name="chrome_toggle_buttons">Afficher ou masquer les boutons</string>
+    <string name="chrome_toggle_controls">Afficher ou masquer les contrôles</string>
+    <string name="reset_default">Rétablir la valeur par défaut</string>
     <string name="sidebar_edit_controls">Modifier les contrôles</string>
+    <string name="sidebar_graphics_settings">Paramètres graphiques</string>
     <string name="editor_done">Terminé</string>
     <string name="editor_game_running_title">Le jeu est toujours en cours d\'exécution</string>
     <string name="editor_game_running_message">Spiral Knights est toujours ouvert en arrière-plan et conserve sa propre copie de la disposition des commandes. Fermez d\'abord le jeu par précaution.</string>

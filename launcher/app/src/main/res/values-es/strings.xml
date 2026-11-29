@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">Mostrar contador de FPS</string>
     <string name="gfx_sharpen_off">Nitidez: desactivada</string>
     <string name="gfx_sharpen_value">Nitidez: %1$d%%</string>
-    <string name="gfx_sharpen_reset">Restablecer</string>
-    <string name="gfx_sharp_hud">HUD nítido (experimental)</string>
+    <string name="gfx_sharp_hud">HUD nítido</string>
+    <string name="gfx_shader_effects">Efectos de sombreado (experimental)</string>
     <string name="game_stopped_title">El juego se detuvo</string>
     <string name="game_stopped_message">Ocurrió un error y no se puede continuar. Comparte el registro para solucionarlo, luego sal y vuelve a iniciar.</string>
     <string name="boot_keep_waiting">Seguir esperando</string>
@@ -150,7 +150,10 @@
     <string name="news_image_description">Banner de anuncio</string>
     <string name="chrome_edit_layout">Editar diseño</string>
     <string name="chrome_toggle_buttons">Mostrar u ocultar botones</string>
+    <string name="chrome_toggle_controls">Mostrar u ocultar controles</string>
+    <string name="reset_default">Restablecer valor predeterminado</string>
     <string name="sidebar_edit_controls">Editar controles</string>
+    <string name="sidebar_graphics_settings">Ajustes gráficos</string>
     <string name="editor_done">Listo</string>
     <string name="editor_game_running_title">El juego sigue en ejecución</string>
     <string name="editor_game_running_message">Spiral Knights sigue abierto en segundo plano y mantiene su propia copia del diseño de controles. Cierra el juego primero para evitar que se sobrescriban.</string>

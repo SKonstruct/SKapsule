@@ -127,6 +127,23 @@ class TouchLayoutShareTest {
     }
 
     @Test
+    fun autoRotateIsOptionalAndTravelsWithTheFile() {
+        // A file from before the option existed leaves it on.
+        val old = TouchLayoutShare.parse(valid().toString())
+        assertTrue(old.nodes.getValue("btn_esc").autoRotate)
+
+        // Off is exported, imported, and ends up on the left stick.
+        val layout = TouchControlManager.createDefaultLayout()
+        layout.nodes.first { it.id == "joy_move" }.autoRotate = false
+        val text = TouchLayoutShare.toJson(TouchLayoutShare.capture(layout, "x"))
+        val shared = TouchLayoutShare.parse(text)
+        assertFalse(shared.nodes.getValue("joy_move").autoRotate)
+        val applied = TouchLayoutShare.applyTo(shared, TouchControlManager.createDefaultLayout())
+        assertFalse(applied.nodes.first { it.id == "joy_move" }.autoRotate)
+        assertTrue(applied.nodes.first { it.id == "btn_esc" }.autoRotate)
+    }
+
+    @Test
     fun aFileCanMoveControlsButNeverChangeWhatTheySend() {
         val base = TouchControlManager.createDefaultLayout().also {
             it.controlsEnabled = false
@@ -187,7 +204,7 @@ class TouchLayoutShareTest {
     fun showButtonsIsPerSessionAndAFileCannotTurnItOn() {
         val on = valid().put("actionBarVisible", true).toString()
         val base = TouchControlManager.createDefaultLayout()
-        assertFalse("Show Buttons starts off", base.actionBarVisible)
+        assertFalse("Show Combat Buttons starts off", base.actionBarVisible)
         assertFalse(TouchLayoutShare.applyTo(TouchLayoutShare.parse(on), base).actionBarVisible)
         base.actionBarVisible = true
         assertTrue("an import keeps the session's own choice", TouchLayoutShare.applyTo(TouchLayoutShare.parse(on), base).actionBarVisible)

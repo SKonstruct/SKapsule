@@ -19,9 +19,10 @@ class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) 
 }
 
 /**
- * Where the selected control's small dialog goes: fixed at the top right, [margin] in from the edges, so it is
- * always in the same place. It is moved down only as far as needed to clear the [reserved] areas up there (the
- * standalone editor's Done button), and never off the bottom of the screen.
+ * Where the selected control's small dialog goes: the middle of the screen, or the nearest spot to it that clears the
+ * selected control ([avoid]) and the [reserved] areas (the tab strip, the standalone editor's Done button), [gap] away
+ * from each and [margin] in from the screen edges. If nothing is clear (a huge dialog on a small screen) it takes the
+ * spot that covers the least.
  */
 object DialogDock {
     fun place(
@@ -29,17 +30,38 @@ object DialogDock {
         screenH: Float,
         dialogW: Float,
         dialogH: Float,
+        avoid: Box?,
         reserved: List<Box>,
         margin: Float,
         gap: Float,
     ): Pair<Float, Float> {
-        val x = screenW - dialogW - margin
-        var y = margin
-        // Highest first, so one pass clears a stack of reserved areas.
-        for (r in reserved.sortedBy { it.top }) {
-            val box = Box(x, y, x + dialogW, y + dialogH)
-            if (box.intersects(r)) y = r.bottom + gap
+        val obstacles = reserved.map { it.inflated(gap) } + listOfNotNull(avoid?.inflated(gap))
+        val maxX = maxOf(margin, screenW - dialogW - margin)
+        val maxY = maxOf(margin, screenH - dialogH - margin)
+        val homeX = ((screenW - dialogW) / 2f).coerceIn(margin, maxX)
+        val homeY = ((screenH - dialogH) / 2f).coerceIn(margin, maxY)
+
+        // The middle, and the spots flush against each obstacle's four sides.
+        val xs = (listOf(homeX) + obstacles.flatMap { listOf(it.left - dialogW, it.right) }).map { it.coerceIn(margin, maxX) }
+        val ys = (listOf(homeY) + obstacles.flatMap { listOf(it.top - dialogH, it.bottom) }).map { it.coerceIn(margin, maxY) }
+
+        var best = homeX to homeY
+        var bestCover = Float.MAX_VALUE
+        var bestDistance = Float.MAX_VALUE
+        for (x in xs) {
+            for (y in ys) {
+                val box = Box(x, y, x + dialogW, y + dialogH)
+                val cover = obstacles.sumOf { box.overlapArea(it).toDouble() }.toFloat()
+                val dx = x - homeX
+                val dy = y - homeY
+                val distance = dx * dx + dy * dy
+                if (cover < bestCover || (cover == bestCover && distance < bestDistance)) {
+                    best = x to y
+                    bestCover = cover
+                    bestDistance = distance
+                }
+            }
         }
-        return x to y.coerceIn(0f, maxOf(0f, screenH - dialogH - margin))
+        return best
     }
 }

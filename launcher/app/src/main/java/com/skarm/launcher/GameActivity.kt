@@ -143,6 +143,7 @@ open class GameActivity :
     // offscreen path is on the surface stays native-sized and the pass does the scaling.
     private var sharpenPercent = 0
     private var sharpHud = false
+    private var shaderEffects = false
     private var offscreenPath = false
 
     // FPS counter: the swap hook counts frames, this reads the count twice a second.
@@ -271,9 +272,11 @@ open class GameActivity :
         }
         sharpenPercent = GfxSettings.sharpenPercent(this)
         sharpHud = GfxSettings.sharpHud(this)
+        shaderEffects = GfxSettings.shaderEffects(this)
         binding.touchOverlay.gfxChangeListener = {
             sharpenPercent = GfxSettings.sharpenPercent(this)
             sharpHud = GfxSettings.sharpHud(this)
+            shaderEffects = GfxSettings.shaderEffects(this)
             applyRenderScale()
         }
         binding.touchOverlay.fpsChangeListener = { show -> setFpsVisible(show) }
@@ -293,8 +296,13 @@ open class GameActivity :
         }
         binding.touchOverlay.controlsEnabledChangeListener = { enabled ->
             setChromeControlsVisible(enabled)
+            refreshControlsToggleIcon(binding.touchOverlay.controlsEnabled)
         }
         setChromeControlsVisible(binding.touchOverlay.controlsEnabled)
+        binding.btnToggleControls.setOnClickListener {
+            refreshControlsToggleIcon(binding.touchOverlay.toggleControlsEnabled())
+        }
+        refreshControlsToggleIcon(binding.touchOverlay.controlsEnabled)
         binding.btnToggleButtons.setOnClickListener {
             refreshButtonsToggleIcon(binding.touchOverlay.toggleButtonsVisible())
         }
@@ -307,6 +315,7 @@ open class GameActivity :
             binding.btnKeyboard.alpha = finalOpacity
             binding.btnEditLayout.alpha = finalOpacity
             binding.btnToggleButtons.alpha = finalOpacity
+            binding.btnToggleControls.alpha = finalOpacity
         }
 
         // Initially trigger the opacity listener to set the correct starting opacity
@@ -586,6 +595,7 @@ open class GameActivity :
         binding.btnEditLayout.setOnTouchListener(listener)
         binding.btnKeyboard.setOnTouchListener(listener)
         binding.btnToggleButtons.setOnTouchListener(listener)
+        binding.btnToggleControls.setOnTouchListener(listener)
     }
 
     private fun saveChromePosition(v: View) {
@@ -599,8 +609,9 @@ open class GameActivity :
     }
 
     /**
-     * "Show Controls" hides the keyboard and eye buttons too -- both only act on the touch
-     * controls. The gear is left alone: it is the only way back into the editor.
+     * "Show Controls" hides the keyboard and combat-buttons toggles too -- both only act on the touch
+     * controls. The gear and the Show Controls button are left alone: they are the way back to turning
+     * the controls on again.
      */
     private fun setChromeControlsVisible(enabled: Boolean) {
         val visibility = if (enabled) View.VISIBLE else View.GONE
@@ -608,9 +619,16 @@ open class GameActivity :
         binding.btnToggleButtons.visibility = visibility
     }
 
+    /** Sword while the combat buttons are shown, shield while they are hidden. */
     private fun refreshButtonsToggleIcon(visible: Boolean) {
         binding.btnToggleButtons.setImageResource(
-            if (visible) R.drawable.ic_eye else R.drawable.ic_eye_off,
+            if (visible) R.drawable.ic_sword else R.drawable.ic_shield,
+        )
+    }
+
+    private fun refreshControlsToggleIcon(enabled: Boolean) {
+        binding.btnToggleControls.setImageResource(
+            if (enabled) R.drawable.ic_eye else R.drawable.ic_eye_off,
         )
     }
 
@@ -628,7 +646,7 @@ open class GameActivity :
     }
 
     /**
-     * Default row: ESC, gear, keyboard, eye on one line, at fixed centres (the CHROME_* fractions). Saved
+     * Default row: ESC, gear, Show Controls, combat buttons, keyboard on one line, at fixed centres (the CHROME_* fractions). Saved
      * positions are top-left fractions because that is what [positionChrome] applies, while the defaults are
      * centres, like the control nodes, so they are converted here.
      */
@@ -640,8 +658,9 @@ open class GameActivity :
         val topY = CHROME_Y - half / parent.height
 
         positionChrome(binding.btnEditLayout, CHROME_GEAR_X - half / parent.width, topY)
+        positionChrome(binding.btnToggleControls, CHROME_CONTROLS_X - half / parent.width, topY)
+        positionChrome(binding.btnToggleButtons, CHROME_COMBAT_X - half / parent.width, topY)
         positionChrome(binding.btnKeyboard, CHROME_KEYBOARD_X - half / parent.width, topY)
-        positionChrome(binding.btnToggleButtons, CHROME_EYE_X - half / parent.width, topY)
     }
 
     private fun positionChrome(v: View, defaultX: Float, defaultY: Float) {
@@ -658,7 +677,8 @@ open class GameActivity :
     private fun chromeKey(v: View): String? = when (v.id) {
         binding.btnEditLayout.id -> "gear"
         binding.btnKeyboard.id -> "kb"
-        binding.btnToggleButtons.id -> "eye"
+        binding.btnToggleButtons.id -> "combat"
+        binding.btnToggleControls.id -> "controls"
         else -> null
     }
 
@@ -870,7 +890,8 @@ open class GameActivity :
     /** Tells the native pass what the settings are; it tells the game its size if that changed. */
     private fun applyGfxConfig() {
         if (fullSurfaceWidth == 0 || fullSurfaceHeight == 0) return
-        offscreenPath = GfxSettings.usesOffscreen(renderScale, sharpenPercent, sharpHud)
+        offscreenPath = GfxSettings.usesOffscreen(renderScale, sharpenPercent, sharpHud, shaderEffects)
+        NativeBridge.setGfxFx(shaderEffects)
         NativeBridge.setGfxConfig(
             offscreenPath, renderScale, sharpenPercent / 100f, sharpHud, fullSurfaceWidth, fullSurfaceHeight,
         )
@@ -879,7 +900,7 @@ open class GameActivity :
     /** What the game believes its window size is: the buffer itself, or what the offscreen pass reports. */
     private fun gameSize(): Pair<Int, Int> =
         if (offscreenPath && fullSurfaceWidth > 0) {
-            GfxSettings.gameSize(fullSurfaceWidth, fullSurfaceHeight, renderScale, sharpHud)
+            GfxSettings.gameSize(fullSurfaceWidth, fullSurfaceHeight, renderScale, sharpHud, shaderEffects)
         } else {
             Pair(currentBufferWidth, currentBufferHeight)
         }
@@ -999,9 +1020,14 @@ open class GameActivity :
     /** A mouse brings its own pointer; while the game's cursor is drawn, hide it so there is only one. */
     private fun updateSystemPointer(gameCursorShown: Boolean) {
         val icon = if (gameCursorShown) android.view.PointerIcon.getSystemIcon(this, android.view.PointerIcon.TYPE_NULL) else null
+        // Every view that can resolve its own pointer (the clickable chrome buttons would show a hand) and the
+        // window's decor view, so One UI's own pointer has nothing left to draw over the game's.
+        window.decorView.pointerIcon = icon
         binding.root.pointerIcon = icon
         surface.pointerIcon = icon
         binding.touchOverlay.pointerIcon = icon
+        listOf(binding.btnEditLayout, binding.btnToggleControls, binding.btnToggleButtons, binding.btnKeyboard)
+            .forEach { it.pointerIcon = icon }
     }
 
     private fun setFpsVisible(show: Boolean) {
@@ -1468,16 +1494,27 @@ open class GameActivity :
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
     }
 
+    /**
+     * Straight to the Steam app. A plain VIEW of the https link goes to the default browser unless Steam is set to
+     * open it, so the app is named; with it missing (or not handling the link) the link goes to whatever can open it.
+     */
     private fun openSteamApp() {
+        val link = Intent(Intent.ACTION_VIEW, Uri.parse(signInUrl))
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signInUrl)))
+            startActivity(Intent(link).setPackage(STEAM_PACKAGE))
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.steam_signin_no_app, Toast.LENGTH_LONG).show()
+            try {
+                startActivity(link)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this, R.string.steam_signin_no_app, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     companion object {
         const val TAG = "GameActivity"
+
+        private const val STEAM_PACKAGE = "com.valvesoftware.android.steam.community"
 
         private const val URL_RELAY_TIMEOUT_MS = 2_000
         private const val URL_RELAY_MAX_CHARS = 2_048
@@ -1514,14 +1551,15 @@ open class GameActivity :
 
         // Repositionable chrome-button positions (fractions of the surface),
         // persisted per button. The defaults are fixed centres on ESC's line, so the row reads
-        // ESC, gear, keyboard, eye (the iOS port holds the same numbers, GameViewController.m).
+        // ESC, gear, Show Controls, combat buttons, keyboard (the iOS port holds the same numbers, GameViewController.m).
         private const val CHROME_PREFS = "game_chrome_prefs"
         private const val CHROME_LAYOUT_VERSION_KEY = "layout_version"
-        private const val CHROME_LAYOUT_VERSION = 4
+        private const val CHROME_LAYOUT_VERSION = 5
         private const val CHROME_Y = 0.05f
         private const val CHROME_GEAR_X = 0.2553f
-        private const val CHROME_KEYBOARD_X = 0.3058f
-        private const val CHROME_EYE_X = 0.3563f
+        private const val CHROME_CONTROLS_X = 0.3058f
+        private const val CHROME_COMBAT_X = 0.3563f
+        private const val CHROME_KEYBOARD_X = 0.4068f
 
         // Movement past this many pixels turns a chrome-button press into a drag
         // rather than a tap.

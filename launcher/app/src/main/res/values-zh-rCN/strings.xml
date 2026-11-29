@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">显示FPS计数器</string>
     <string name="gfx_sharpen_off">锐化：关闭</string>
     <string name="gfx_sharpen_value">锐化：%1$d%%</string>
-    <string name="gfx_sharpen_reset">重置</string>
-    <string name="gfx_sharp_hud">清晰HUD（实验性）</string>
+    <string name="gfx_sharp_hud">清晰HUD</string>
+    <string name="gfx_shader_effects">着色器特效（实验性）</string>
     <string name="game_stopped_title">游戏已停止</string>
     <string name="game_stopped_message">发生错误导致游戏无法继续。请分享日志以便排查修复，然后退出并重新启动。</string>
     <string name="boot_keep_waiting">继续等待</string>
@@ -150,7 +150,10 @@
     <string name="news_image_description">公告横幅</string>
     <string name="chrome_edit_layout">编辑布局</string>
     <string name="chrome_toggle_buttons">显示或隐藏按键</string>
+    <string name="chrome_toggle_controls">显示或隐藏控制</string>
+    <string name="reset_default">恢复默认值</string>
     <string name="sidebar_edit_controls">编辑控制</string>
+    <string name="sidebar_graphics_settings">图形设置</string>
     <string name="editor_done">完成</string>
     <string name="editor_game_running_title">游戏仍在运行中</string>
     <string name="editor_game_running_message">Spiral Knights仍在后台运行并持有自己的控制布局副本。为安全起见，请先关闭游戏以免被覆盖。</string>

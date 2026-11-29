@@ -20,7 +20,7 @@
     <!-- Chrome buttons. Positioned programmatically (GameActivity.applyChromePositions)
          and draggable to reposition while Edit Layout mode is active, so the gear can be
          moved off SK's "My Auctions" button. Exit is handled by Android Back. -->
-    <!-- Chrome row: three equal squares. Positioned programmatically
+    <!-- Chrome row: four equal squares. Positioned programmatically
          (GameActivity.applyChromePositions) and draggable in Edit Layout mode. -->
     <ImageButton
         android:id="@+id/btn_edit_layout"
@@ -49,7 +49,7 @@
         android:contentDescription="@string/keyboard" />
 
     <ImageButton
-        android:id="@+id/btn_toggle_buttons"
+        android:id="@+id/btn_toggle_controls"
         android:layout_width="@dimen/chrome_button_size"
         android:layout_height="@dimen/chrome_button_size"
         android:layout_gravity="top|start"
@@ -57,6 +57,19 @@
         android:padding="10dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_eye"
+        android:alpha="0.55"
+        android:focusable="false"
+        android:contentDescription="@string/chrome_toggle_controls" />
+
+    <ImageButton
+        android:id="@+id/btn_toggle_buttons"
+        android:layout_width="@dimen/chrome_button_size"
+        android:layout_height="@dimen/chrome_button_size"
+        android:layout_gravity="top|start"
+        android:background="@drawable/bg_chrome_button"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_sword"
         android:alpha="0.55"
         android:focusable="false"
         android:contentDescription="@string/chrome_toggle_buttons" />

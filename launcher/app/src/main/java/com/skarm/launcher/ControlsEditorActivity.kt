@@ -8,6 +8,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnLayout
 import com.skarm.launcher.databinding.ActivityControlsEditorBinding
+import com.skarm.launcher.touch.TouchControlOverlay
 
 /**
  * The touch-control editor, without a game behind it.
@@ -37,7 +38,11 @@ class ControlsEditorActivity : AppCompatActivity() {
         // After layout: the overlay positions its controls from its own measured
         // bounds, so entering edit mode earlier would arrange them against zero.
         val overlay = binding.touchOverlay
-        overlay.doOnLayout { if (!overlay.isEditing) overlay.toggleEditMode() }
+        val openSettings = intent.getBooleanExtra(EXTRA_SETTINGS_PAGE, false)
+        overlay.doOnLayout {
+            if (!overlay.isEditing) overlay.toggleEditMode()
+            if (openSettings) overlay.showPage(TouchControlOverlay.EditorPage.SETTINGS)
+        }
 
         // Presets and export/import. Created here, not lazily: the file pickers register with
         // this Activity's result registry, which only accepts registrations before STARTED.
@@ -90,5 +95,10 @@ class ControlsEditorActivity : AppCompatActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    companion object {
+        /** Open on the Settings page instead of the Edit page (the launcher's Graphics Settings). */
+        const val EXTRA_SETTINGS_PAGE = "com.skarm.launcher.SETTINGS_PAGE"
     }
 }

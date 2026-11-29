@@ -15,6 +15,16 @@ class GfxSettingsTest {
     }
 
     @Test
+    fun theShaderEffectsNeedTheOffscreenPathAndLayTheGameOutAtFullSize() {
+        assertTrue(GfxSettings.usesOffscreen(1.0f, 0, false, true))
+        assertTrue(GfxSettings.usesOffscreen(0.6f, 0, false, true))
+        assertFalse(GfxSettings.usesOffscreen(1.0f, 0, false, false))
+        // The effects keep the HUD out of the picture, so the game lays out at the window's size whatever the scale.
+        assertEquals(Pair(2856, 1280), GfxSettings.gameSize(2856, 1280, 0.6f, false, true))
+        assertEquals(Pair(1714, 768), GfxSettings.gameSize(2856, 1280, 0.6f, false, false))
+    }
+
+    @Test
     fun sharpHudDoesNothingAtFullResolution() {
         assertFalse(GfxSettings.sharpHudApplies(1.0f))
         assertFalse(GfxSettings.usesOffscreen(1.0f, 0, true))

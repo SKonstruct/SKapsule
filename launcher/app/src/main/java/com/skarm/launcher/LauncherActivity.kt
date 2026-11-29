@@ -20,7 +20,6 @@ import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -174,6 +173,7 @@ class LauncherActivity : AppCompatActivity() {
         binding.sidebarBtnResetGame.setOnClickListener { resetGameFiles() }
         binding.sidebarBtnOpenFolder.setOnClickListener { openFolder() }
         binding.sidebarBtnEditControls.setOnClickListener { openControlsEditor() }
+        binding.sidebarBtnGraphicsSettings.setOnClickListener { openControlsEditor(settingsPage = true) }
         binding.sidebarBtnCheckUpdates.setOnClickListener { checkForUpdateNow() }
         binding.sidebarBtnGithub.setOnClickListener { openUrl("https://github.com/SKonstruct/SKapsule") }
         binding.sidebarBtnLanguage.setOnClickListener { showLanguageDialog() }
@@ -183,13 +183,6 @@ class LauncherActivity : AppCompatActivity() {
         binding.serverPick.setOnClickListener { showServers() }
         binding.serverAction.setOnClickListener { editServer(ServerStore.selected(this)) }
         showSelectedServer()
-
-        // Avoid screen edges switch
-        val avoidEdgesSwitch = binding.switchAvoidEdges
-        avoidEdgesSwitch.isChecked = GfxSettings.avoidEdges(this)
-        avoidEdgesSwitch.setOnCheckedChangeListener { _, isChecked ->
-            GfxSettings.setAvoidEdges(this, isChecked)
-        }
 
         val crashSwitch = binding.switchCrashReporting
         crashSwitch.isChecked = CrashReporting.isEnabled(this)
@@ -312,17 +305,17 @@ class LauncherActivity : AppCompatActivity() {
      * permission this app has no other use for, and the game's own exit path runs inside
      * the game — so the choice is the user's.
      */
-    private fun openControlsEditor() {
+    private fun openControlsEditor(settingsPage: Boolean = false) {
+        val editor = Intent(this, ControlsEditorActivity::class.java)
+            .putExtra(ControlsEditorActivity.EXTRA_SETTINGS_PAGE, settingsPage)
         if (!isGameProcessRunning()) {
-            startActivity(Intent(this, ControlsEditorActivity::class.java))
+            startActivity(editor)
             return
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.editor_game_running_title)
             .setMessage(R.string.editor_game_running_message)
-            .setPositiveButton(R.string.editor_edit_anyway) { _, _ ->
-                startActivity(Intent(this, ControlsEditorActivity::class.java))
-            }
+            .setPositiveButton(R.string.editor_edit_anyway) { _, _ -> startActivity(editor) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -1337,55 +1330,17 @@ class LauncherActivity : AppCompatActivity() {
     private var gfxUiUpdating = false
 
     private fun setUpGraphicsSettings() {
-        binding.switchCursor.setOnCheckedChangeListener { _, on ->
-            if (!gfxUiUpdating) GfxSettings.setShowCursor(this, on)
-        }
-        binding.switchFps.setOnCheckedChangeListener { _, on ->
-            if (!gfxUiUpdating) GfxSettings.setShowFps(this, on)
-        }
-        binding.seekSharpen.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                binding.textSharpen.text = sharpenText(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-
-            // Applied on release, like the in-game slider: the game surface may be rebuilt.
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                GfxSettings.setSharpenPercent(this@LauncherActivity, seekBar?.progress ?: 0)
-            }
-        })
-        binding.switchSharpHud.setOnCheckedChangeListener { _, on ->
-            if (!gfxUiUpdating) {
-                GfxSettings.setSharpHud(this, on)
-                refreshGfxHint()
-            }
+        binding.switchShaderEffects.setOnCheckedChangeListener { _, on ->
+            if (!gfxUiUpdating) GfxSettings.setShaderEffects(this, on)
         }
         refreshGraphicsSettings()
     }
 
-    /** The in-game panel changes the same settings, so they are read again whenever the launcher returns. */
+    /** The editor's Settings page changes the same settings, so they are read again whenever the launcher returns. */
     private fun refreshGraphicsSettings() {
         gfxUiUpdating = true
-        binding.switchFps.isChecked = GfxSettings.showFps(this)
-        binding.switchCursor.isChecked = GfxSettings.showCursor(this)
-        binding.switchAvoidEdges.isChecked = GfxSettings.avoidEdges(this)
-        val sharpen = GfxSettings.sharpenPercent(this)
-        binding.seekSharpen.progress = sharpen
-        binding.textSharpen.text = sharpenText(sharpen)
-        binding.switchSharpHud.isChecked = GfxSettings.sharpHud(this)
+        binding.switchShaderEffects.isChecked = GfxSettings.shaderEffects(this)
         gfxUiUpdating = false
-        refreshGfxHint()
-    }
-
-    private fun sharpenText(percent: Int): String =
-        if (percent <= 0) getString(R.string.gfx_sharpen_off) else getString(R.string.gfx_sharpen_value, percent)
-
-    /** Sharp HUD needs a scene smaller than the window, so it is greyed out at 100% resolution. */
-    private fun refreshGfxHint() {
-        val applies = GfxSettings.sharpHudApplies(com.skarm.launcher.touch.TouchControlManager.loadLayout(this).renderScale)
-        binding.switchSharpHud.isEnabled = applies
-        binding.switchSharpHud.alpha = if (applies) 1f else 0.4f
     }
 }
 

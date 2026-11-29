@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">FPSカウンターを表示</string>
     <string name="gfx_sharpen_off">シャープ化: オフ</string>
     <string name="gfx_sharpen_value">シャープ化: %1$d%%</string>
-    <string name="gfx_sharpen_reset">リセット</string>
-    <string name="gfx_sharp_hud">シャープHUD (実験的機能)</string>
+    <string name="gfx_sharp_hud">シャープHUD</string>
+    <string name="gfx_shader_effects">シェーダー効果 (実験的機能)</string>
     <string name="game_stopped_title">ゲームが停止しました</string>
     <string name="game_stopped_message">エラーが発生したため続行できません。修正のためにログを共有し、ゲームを終了して再起動してください。</string>
     <string name="boot_keep_waiting">待機を続ける</string>
@@ -150,7 +150,10 @@
     <string name="news_image_description">告知バナー</string>
     <string name="chrome_edit_layout">レイアウト編集</string>
     <string name="chrome_toggle_buttons">ボタンの表示/非表示</string>
+    <string name="chrome_toggle_controls">操作の表示/非表示</string>
+    <string name="reset_default">初期値に戻す</string>
     <string name="sidebar_edit_controls">操作設定を編集</string>
+    <string name="sidebar_graphics_settings">グラフィック設定</string>
     <string name="editor_done">完了</string>
     <string name="editor_game_running_title">ゲームが実行中です</string>
     <string name="editor_game_running_message">Spiral Knightsがバックグラウンドで実行中のため、操作レイアウトが上書きされる可能性があります。安全のためゲームを終了してから編集してください。</string>

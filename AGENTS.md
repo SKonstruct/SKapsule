@@ -168,7 +168,9 @@ list the user-visible effect, and call out anything reviewers should double-chec
 
 ## Graphics pass (`external/skgfx/mobile/skgfx.c`)
 
-The FPS counter, sharpening and Sharp HUD. Ported from KnightLauncherPlus's `skgfx`; **`skgfx.c` and
+The FPS counter, sharpening, Sharp HUD and the shader effects (`skgfx_set_fx`: the scene target keeps its depth as a
+texture, the world projection is read from gl4es' matrix, the chain is GLSL ES 1.00; off without ES 3 or the depth-texture
+extensions; correctness checked on the emulator, performance not measured on a phone). Ported from KnightLauncherPlus's `skgfx`; **`skgfx.c` and
 `skgfx.h` come from the `external/skgfx` submodule (`mobile/`, single source: SKonstruct/skgfx, MIT), shared
 with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer here. CMake reads them from there.
 
@@ -185,7 +187,7 @@ with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer h
   Changes are told to the game as a framebuffer-size event (`EV_FRAMEBUFFER_SIZE`): before this, a live
   Resolution change never reached the game.
 - **GL discipline:** anything gl4es tracks (viewport, scissor, blend, framebuffer) changes through its own
-  entry points; everything else (our programs, bindings, vertex attribute 0, texture unit 0) is saved
+  entry points; everything else (our programs, bindings, vertex attribute 0, texture units 0 to 2) is saved
   and restored exactly. No GL text: the FPS counter is a `TextView` fed by `skgfx_frames()`. Fails open:
   a shader, framebuffer or hook problem leaves the game drawing straight into the window.
 - **Sharp HUD start** is the first full-window `glOrtho` after 20 depth-tested draws (as KLP). Not

@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /**
  * The part of a touch layout that is worth sharing between devices and platforms: where each
- * control sits, how big it is, whether it shows, plus the global opacity and "Show Buttons".
+ * control sits, how big it is, whether it shows, plus the global opacity and "Show Combat Buttons".
  *
  * Left out on purpose: `renderScale` (a per-device performance setting -- a phone's export must
  * not change a tablet's framebuffer) and `controlsEnabled` (a user switch, not an arrangement).
@@ -24,6 +24,7 @@ class SharedLayout(
         val yPercent: Float,
         val scale: Float,
         val visible: Boolean,
+        val autoRotate: Boolean = true,
     )
 }
 
@@ -61,7 +62,7 @@ object TouchLayoutShare {
         globalOpacity = layout.globalOpacity,
         actionBarVisible = layout.actionBarVisible,
         nodes = layout.nodes.associate {
-            it.id to SharedLayout.NodeState(it.xPercent, it.yPercent, it.scale, it.visible)
+            it.id to SharedLayout.NodeState(it.xPercent, it.yPercent, it.scale, it.visible, it.autoRotate)
         },
     )
 
@@ -82,6 +83,7 @@ object TouchLayoutShare {
                             put("yPercent", n.yPercent.toDouble())
                             put("scale", n.scale.toDouble())
                             put("visible", n.visible)
+                            put("autoRotate", n.autoRotate)
                         },
                     )
                 }
@@ -114,6 +116,8 @@ object TouchLayoutShare {
                     scale = o.finite("scale").toFloat()
                         .coerceIn(TouchControlManager.MIN_NODE_SCALE, TouchControlManager.MAX_NODE_SCALE),
                     visible = o.opt("visible") as? Boolean ?: throw invalid("node $i has no visibility"),
+                    // Optional: a file from before the option existed leaves it on.
+                    autoRotate = o.opt("autoRotate") as? Boolean ?: true,
                 )
                 // An id this build doesn't have (a newer control) is skipped, but a repeat of a
                 // known one means the file is inconsistent, so it is refused.
@@ -147,12 +151,13 @@ object TouchLayoutShare {
                 yPercent = s.yPercent,
                 scale = s.scale,
                 visible = s.visible,
+                holdFacing = !s.autoRotate,
             )
         }.toMutableList()
         return TouchLayoutData(
             globalOpacity = shared.globalOpacity,
             controlsEnabled = base.controlsEnabled,
-            // "Show Buttons" is per session, so a file cannot turn it on; it stays as it is.
+            // "Show Combat Buttons" is per session, so a file cannot turn it on; it stays as it is.
             actionBarVisible = base.actionBarVisible,
             defaultVersion = TouchControlManager.DEFAULT_LAYOUT_VERSION,
             renderScale = base.renderScale,

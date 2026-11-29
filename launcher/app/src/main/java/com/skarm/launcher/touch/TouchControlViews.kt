@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import com.skarm.launcher.GameActivity
@@ -56,7 +58,51 @@ object HudPalette {
     const val BUTTON_OUTLINE: Int = 0x47FFFFFF // touch button hairline edge, matches iOS
     const val JOY_BG: Int = 0x66202020.toInt() // joystick base (more transparent)
     const val JOY_KNOB: Int = 0xCC808080.toInt() // joystick knob
-    const val NEW_MARK: Int = 0xFF963F6E.toInt() // brand pinkPressed (4.8:1 on the light button): the "new default" mark on Reset Layout
+}
+
+/**
+ * The game's Strafe input (R3), held by the Strafe button's latch and by the left stick while its "Auto rotate
+ * player" is off. One owner for the button, so neither can release what the other still holds.
+ */
+internal object StrafeInput {
+    private val handler = Handler(Looper.getMainLooper())
+    private var latched = false
+    private var stickHeld = false
+
+    private val holding: Boolean get() = latched || stickHeld
+
+    private fun push() = NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, holding)
+
+    fun setLatched(on: Boolean) {
+        latched = on
+        push()
+    }
+
+    fun setStickHeld(on: Boolean) {
+        stickHeld = on
+        push()
+    }
+
+    /** A rebuilt layout starts with the Strafe button off, so the held state must start off too. */
+    fun reset() {
+        handler.removeCallbacksAndMessages(null)
+        latched = false
+        stickHeld = false
+        push()
+    }
+
+    /**
+     * The game stops treating Strafe as held after a menu interaction (changing a pet or gear), but the
+     * state we report never changed, so it sees no new press. Releasing for a moment and holding again gives it one.
+     */
+    fun reassert() {
+        if (!latched) return
+        handler.removeCallbacksAndMessages(null)
+        NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, false)
+        handler.postDelayed({ push() }, REASSERT_GAP_MS)
+    }
+
+    private const val REASSERT_GAP_MS = 60L
 }
 
 /** How visible an idle stick's resting spot is (0..255). */
@@ -197,6 +243,9 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
 
                         releaseAimTask?.let { removeCallbacks(it) }
 
+                        if (node.type == ControlType.JOYSTICK_LEFT && node.holdFacing) {
+                            StrafeInput.setStickHeld(true)
+                        }
                         if (node.type == ControlType.JOYSTICK_RIGHT) {
                             // Charge starts on the first press: hold the right trigger
                             // while the stick is held (SK charges while RT = +1) and aim
@@ -238,6 +287,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         // resetKnob also puts the stick back at the middle of its zone.
         resetKnob()
 
+        if (node.type == ControlType.JOYSTICK_LEFT && node.holdFacing) StrafeInput.setStickHeld(false)
         if (node.type == ControlType.JOYSTICK_RIGHT) {
             // Release the charge (or end the tap-attack) on lift.
             NativeBridge.onGamepadAxis(TouchControlManager.AXIS_RTRIGGER, -1f)
@@ -413,6 +463,7 @@ class TouchButtonView(context: Context, node: ControlNode) : BaseTouchControl(co
 
     private fun reportInput(pressed: Boolean) {
         when {
+            node.isToggle && node.buttonCode == TouchControlManager.GP_BTN_RIGHT_THUMB -> StrafeInput.setLatched(pressed)
             node.keyCode >= 0 -> NativeBridge.onKeyEvent(node.keyCode, if (pressed) 1 else 0, 0)
             node.isAxisTrigger -> NativeBridge.onGamepadAxis(node.buttonCode, if (pressed) 1f else -1f)
             else -> NativeBridge.onGamepadButton(node.buttonCode, pressed)

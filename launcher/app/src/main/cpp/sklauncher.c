@@ -1595,6 +1595,12 @@ Java_com_skarm_launcher_NativeBridge_setGfxConfig(JNIEnv *env, jobject thiz, jbo
     push_size_if_changed();
 }
 
+// The shader effects of the graphics pass: on or off. Set before setGfxConfig, which pushes the game's size.
+JNIEXPORT void JNICALL
+Java_com_skarm_launcher_NativeBridge_setGfxFx(JNIEnv *env, jobject thiz, jboolean on) {
+    skgfx_set_fx(on);
+}
+
 // Frames the game has presented, for the FPS counter.
 JNIEXPORT jlong JNICALL
 Java_com_skarm_launcher_NativeBridge_frameCount(JNIEnv *env, jobject thiz) {

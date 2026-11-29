@@ -14,8 +14,8 @@
     <string name="gfx_show_fps">FPS-Zähler anzeigen</string>
     <string name="gfx_sharpen_off">Schärfen: aus</string>
     <string name="gfx_sharpen_value">Schärfen: %1$d%%</string>
-    <string name="gfx_sharpen_reset">Zurücksetzen</string>
-    <string name="gfx_sharp_hud">Scharfes HUD (experimentell)</string>
+    <string name="gfx_sharp_hud">Scharfes HUD</string>
+    <string name="gfx_shader_effects">Shader-Effekte (experimentell)</string>
     <string name="game_stopped_title">Das Spiel wurde beendet</string>
     <string name="game_stopped_message">Ein Fehler ist aufgetreten und das Spiel kann nicht fortgesetzt werden. Teile das Protokoll, damit es behoben werden kann, und starte es neu.</string>
     <string name="boot_keep_waiting">Weiter warten</string>
@@ -150,7 +150,10 @@
     <string name="news_image_description">Ankündigungsbanner</string>
     <string name="chrome_edit_layout">Layout bearbeiten</string>
     <string name="chrome_toggle_buttons">Schaltflächen ein- oder ausblenden</string>
+    <string name="chrome_toggle_controls">Steuerung ein- oder ausblenden</string>
+    <string name="reset_default">Auf Standard zurücksetzen</string>
     <string name="sidebar_edit_controls">Steuerung bearbeiten</string>
+    <string name="sidebar_graphics_settings">Grafikeinstellungen</string>
     <string name="editor_done">Fertig</string>
     <string name="editor_game_running_title">Spiel läuft noch</string>
     <string name="editor_game_running_message">Spiral Knights ist im Hintergrund noch geöffnet und behält eine eigene Kopie des Steuerungslayouts. Schließe das Spiel zuerst, um Überschreiben zu verhindern.</string>

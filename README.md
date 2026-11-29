@@ -20,7 +20,7 @@ game itself is bundled in this repository.
 | **Controls** | **Edit Controls** in the launcher moves, resizes and hides every control, with opacity and resolution. Keep named presets, or export and import a layout as a file that also works on [SKapsule for iOS](https://github.com/SKonstruct/SKapsule-iOS). |
 | **Servers** | Official or your own private servers, saved in one picker. |
 | **Mods** | Download the maintained modpack from the options sidebar; mods apply by themselves when the folder changes, and **Reset Game Files** puts the game's own files back; the button says **Update Modpack** when the pack changed. Mods apply in an automatic order, the broadest first, so a small mod wins over a big one. There is nothing to sort by hand. |
-| **Graphics** | A resolution slider, **Sharpening**, **Sharp HUD** (experimental) and an FPS counter; the last three are also in the options sidebar. |
+| **Graphics** | A resolution slider, **Sharpening**, **Sharp HUD** and an FPS counter, all in the editor's Settings page (**Graphics Settings** in the options sidebar opens it). |
 | **Languages** | English, Arabic, German, Spanish, Estonian, French, Italian, Japanese, Polish, Brazilian Portuguese, Russian and Simplified and Traditional Chinese. See [Translating](#translating). |
 | **Updates and logs** | A banner offers new versions and installs them. **Share Logs** bundles a log with credentials and emails removed, including a memory breakdown for long-session crashes. |
 
@@ -222,7 +222,7 @@ offers that trade-off, with a floor we know is safe. FPS override stays enabled.
 ## Graphics
 
 The in-game settings panel (the ⚙ button) has, below **Resolution**: **Show FPS counter** (on by
-default), **Sharpening** (0 to 100%, off by default) and **Sharp HUD** (experimental, off by default).
+default), **Sharpening** (0 to 100%, off by default) and **Sharp HUD** (off by default).
 Sharpening and Sharp HUD draw the game off-screen first; Sharp HUD needs Resolution below 100%, and
 draws the HUD at the screen's full resolution, so the HUD comes out smaller.
 
@@ -241,11 +241,12 @@ preset: it is saved under a new name, and applying it asks first.
 If the game is still running in the background it keeps its own copy of the layout and will
 overwrite whatever you change here when it closes, so exit the game first.
 
-In game, a row of buttons sits top-left: **ESC, Settings, Keyboard, Eye**. The eye is a
-shortcut for **Show Buttons**, which is off at every start of the app (it is not saved) and hides every button except ESC,
-leaving the joysticks and this row. **Show Controls** turns the touch controls off entirely,
-taking the keyboard and eye buttons with them; Settings stays so the editor is still
-reachable. All four can be dragged while the editor is open.
+In game, a row of buttons sits top-left: **ESC, Settings, Show Controls, Combat buttons, Keyboard**. The sword
+(shield while hidden) is a shortcut for **Show Combat Buttons**, which is off at every start of the app (it is not saved)
+and hides every button except ESC, leaving the joysticks and this row. The eye turns **Show Controls** on and off, taking
+the keyboard and combat-buttons buttons with it; Settings and the eye stay so the controls are one tap from coming back.
+All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the stick
+holds Strafe while you move, so the player no longer turns towards where it moves.
 
 ## News card
 

@@ -38,7 +38,19 @@ data class ControlNode(
     val label: String = "",
     /** GLFW keycode this button taps (e.g. 256 = ESC); -1 = not a key button */
     val keyCode: Int = -1,
+    /**
+     * Left stick only: "Auto rotate player" is off. Stored inverted so a layout saved before the option existed
+     * (Gson leaves a missing field false) keeps auto-rotate on.
+     */
+    var holdFacing: Boolean = false,
 ) {
+    /** The "Auto rotate player" switch: the player turns towards where the left stick moves them. */
+    var autoRotate: Boolean
+        get() = !holdFacing
+        set(value) {
+            holdFacing = !value
+        }
+
     /** Part of the bottom action row (attacks + items), which has its own show/hide
      *  switch. Derived from the id rather than persisted, so layouts saved by older
      *  builds pick it up too. */
@@ -50,7 +62,7 @@ data class TouchLayoutData(
     var globalOpacity: Float = TouchControlManager.DEFAULT_OPACITY,
     var controlsEnabled: Boolean = true,
     /**
-     * "Show Buttons". Not saved: every start of the app begins with the buttons hidden (only ESC and the
+     * "Show Combat Buttons". Not saved: every start of the app begins with the buttons hidden (only ESC and the
      * sticks show), and the eye button or the switch brings them back for that session.
      */
     @Transient var actionBarVisible: Boolean = false,
@@ -87,7 +99,7 @@ object TouchControlManager {
     // SK's own UI stops laying out -- character select never appears. 578 px worked,
     // 540 did not, so the floor sits above that with room to spare.
     /** Fully transparent controls are unusable, and Gson zero-fills a missing field. */
-    /** The one button "Show Buttons" never hides. */
+    /** The one button "Show Combat Buttons" never hides. */
     const val NODE_ESC = "btn_esc"
 
     /** ESC's default centre; the chrome row (gear, keyboard, eye) sits on the same line to its right. */
