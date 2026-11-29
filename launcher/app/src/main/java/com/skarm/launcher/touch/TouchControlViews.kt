@@ -61,15 +61,16 @@ object HudPalette {
 }
 
 /**
- * The game's Strafe input (R3), held by the Strafe button's latch and by the left stick while its "Auto rotate
- * player" is off. One owner for the button, so neither can release what the other still holds.
+ * The game's Strafe input (R3), held by the Strafe button's latch and, while "Auto rotate player" is off, for as long
+ * as the controls are on: with Strafe held the game never turns the player towards the left stick, so only the right
+ * stick turns them. One owner for the button, so neither can release what the other still holds.
  */
 internal object StrafeInput {
     private val handler = Handler(Looper.getMainLooper())
     private var latched = false
-    private var stickHeld = false
+    private var facingLocked = false
 
-    private val holding: Boolean get() = latched || stickHeld
+    private val holding: Boolean get() = latched || facingLocked
 
     private fun push() = NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, holding)
 
@@ -78,8 +79,9 @@ internal object StrafeInput {
         push()
     }
 
-    fun setStickHeld(on: Boolean) {
-        stickHeld = on
+    fun setFacingLocked(on: Boolean) {
+        if (facingLocked == on) return
+        facingLocked = on
         push()
     }
 
@@ -87,7 +89,7 @@ internal object StrafeInput {
     fun reset() {
         handler.removeCallbacksAndMessages(null)
         latched = false
-        stickHeld = false
+        facingLocked = false
         push()
     }
 
@@ -96,7 +98,7 @@ internal object StrafeInput {
      * state we report never changed, so it sees no new press. Releasing for a moment and holding again gives it one.
      */
     fun reassert() {
-        if (!latched) return
+        if (!holding) return
         handler.removeCallbacksAndMessages(null)
         NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, false)
         handler.postDelayed({ push() }, REASSERT_GAP_MS)
@@ -243,9 +245,6 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
 
                         releaseAimTask?.let { removeCallbacks(it) }
 
-                        if (node.type == ControlType.JOYSTICK_LEFT && node.holdFacing) {
-                            StrafeInput.setStickHeld(true)
-                        }
                         if (node.type == ControlType.JOYSTICK_RIGHT) {
                             // Charge starts on the first press: hold the right trigger
                             // while the stick is held (SK charges while RT = +1) and aim
@@ -287,7 +286,6 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         // resetKnob also puts the stick back at the middle of its zone.
         resetKnob()
 
-        if (node.type == ControlType.JOYSTICK_LEFT && node.holdFacing) StrafeInput.setStickHeld(false)
         if (node.type == ControlType.JOYSTICK_RIGHT) {
             // Release the charge (or end the tap-attack) on lift.
             NativeBridge.onGamepadAxis(TouchControlManager.AXIS_RTRIGGER, -1f)

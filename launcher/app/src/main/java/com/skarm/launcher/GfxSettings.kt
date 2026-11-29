@@ -21,6 +21,7 @@ object GfxSettings {
     private const val KEY_SHARPEN = "sharpen"
     private const val KEY_SHARP_HUD = "hud"
     private const val KEY_SHADER_EFFECTS = "fx"
+    private const val KEY_UNLOCK_LOW_RES = "unlock_low_res"
 
     const val MAX_SHARPEN = 100
 
@@ -66,6 +67,15 @@ object GfxSettings {
 
     fun setShaderEffects(context: Context, on: Boolean) = write(context, KEY_SHADER_EFFECTS, on.toString())
 
+    /**
+     * The Resolution slider normally stops at 60%, the floor the game's UI is known to lay out at (below roughly
+     * 578 px of surface height it does not, unless Sharp HUD keeps the HUD at full size). This lets it go to 30%.
+     */
+    fun unlockLowResolutions(context: Context): Boolean =
+        read(context).getProperty(KEY_UNLOCK_LOW_RES)?.toBooleanStrictOrNull() ?: false
+
+    fun setUnlockLowResolutions(context: Context, on: Boolean) = write(context, KEY_UNLOCK_LOW_RES, on.toString())
+
     /** Sharp HUD only changes anything while the scene is smaller than the window. */
     fun sharpHudApplies(scale: Float): Boolean = scale < FULL_SCALE
 
@@ -78,11 +88,11 @@ object GfxSettings {
 
     /**
      * The size the game should believe its window is, for a native window of [width] x [height] and
-     * the offscreen path on. Sharp HUD and the shader effects (which keep the HUD out of the effects) lay the game out
-     * at the full size; otherwise it is the scene's.
+     * the offscreen path on: the window's with Sharp HUD (its own full-size layer), otherwise the scene's. The shader
+     * effects never change it (skgfx.h, "the size rule").
      */
-    fun gameSize(width: Int, height: Int, scale: Float, sharpHud: Boolean, shaderEffects: Boolean = false): Pair<Int, Int> =
-        if ((sharpHud && sharpHudApplies(scale)) || shaderEffects) Pair(width, height)
+    fun gameSize(width: Int, height: Int, scale: Float, sharpHud: Boolean): Pair<Int, Int> =
+        if (sharpHud && sharpHudApplies(scale)) Pair(width, height)
         else Pair(scaled(width, scale), scaled(height, scale))
 
     /** As the native pass rounds it: per mille, half up, at least 1. */

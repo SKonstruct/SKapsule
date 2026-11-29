@@ -15,6 +15,7 @@
     <string name="gfx_sharpen_off">Sharpening: off</string>
     <string name="gfx_sharpen_value">Sharpening: %1$d%%</string>
     <string name="gfx_sharp_hud">Sharp HUD</string>
+    <string name="gfx_unlock_low_res">Unlock lower resolutions</string>
     <string name="gfx_shader_effects">Shader effects (experimental)</string>
     <string name="game_stopped_title">The game stopped</string>
     <string name="game_stopped_message">It hit an error and can\'t continue. Share the log so it can be fixed, then exit and start it again.</string>
@@ -136,7 +137,7 @@
     <string name="servers_local_network_denied">Android 17 blocks SKapsule from reaching a server on your network until you allow Local network access (Settings > Apps > SKapsule > Permissions). Servers on the internet are not affected.</string>
     <string name="servers_need_install">Launch the game once on Official first, so its files are downloaded, then connect to this server.</string>
     <string name="servers_apply_failed">Couldn\'t point the game at this server: %1$s</string>
-    <string name="sidebar_web_account">Web account</string>
+    <string name="sidebar_web_account">Web Account</string>
     <string name="web_account_title">Web account</string>
     <string name="web_account_message">Saved on this device, encrypted. Web launches sign in with it automatically.</string>
     <string name="web_account_username">Username</string>

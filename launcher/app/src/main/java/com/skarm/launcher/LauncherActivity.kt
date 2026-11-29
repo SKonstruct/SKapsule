@@ -95,8 +95,11 @@ class LauncherActivity : AppCompatActivity() {
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
 
             val topInset = maxOf(systemBars.top, cutout.top)
-            val leftInset = maxOf(systemBars.left, cutout.left)
-            val rightInset = maxOf(systemBars.right, cutout.right)
+            // The drawer opens from the end edge, so only that edge's inset applies: the other side's (a camera cutout
+            // on the left in landscape) is nowhere near it and would only indent the content.
+            val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val leftInset = if (rtl) maxOf(systemBars.left, cutout.left) else 0
+            val rightInset = if (rtl) 0 else maxOf(systemBars.right, cutout.right)
 
             view.setPadding(
                 originalPaddingLeft + leftInset,

@@ -15,6 +15,7 @@
     <string name="gfx_sharpen_off">Nitidez: desactivada</string>
     <string name="gfx_sharpen_value">Nitidez: %1$d%%</string>
     <string name="gfx_sharp_hud">HUD nítido</string>
+    <string name="gfx_unlock_low_res">Desbloquear resoluciones más bajas</string>
     <string name="gfx_shader_effects">Efectos de sombreado (experimental)</string>
     <string name="game_stopped_title">El juego se detuvo</string>
     <string name="game_stopped_message">Ocurrió un error y no se puede continuar. Comparte el registro para solucionarlo, luego sal y vuelve a iniciar.</string>

@@ -100,34 +100,18 @@ class TouchControlOverlay @JvmOverloads constructor(
             // screen (a MATCH_PARENT separator otherwise forces a WRAP_CONTENT
             // vertical LinearLayout to fill the full width).
             val panelWidth = (320 * resources.displayMetrics.density).toInt()
-            layoutParams = LayoutParams(panelWidth, LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+            // Top, not centred: a panel taller than its scroll view would be cut off at both ends, with the top unreachable.
+            layoutParams = LayoutParams(panelWidth, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
 
             val panel = this
 
-            val enableSwitch = Switch(context).apply {
-                text = "Show Controls"
+            fun switchRow(label: String, tag: String, checked: Boolean, onChange: (Boolean) -> Unit) = Switch(context).apply {
+                text = label
                 setTextColor(Color.WHITE)
-                tag = "enableSwitch"
-                isChecked = layoutData.controlsEnabled
-                setOnCheckedChangeListener { _, isChecked ->
-                    layoutData.controlsEnabled = isChecked
-                    applyControlAppearance()
-                }
+                this.tag = tag
+                isChecked = checked
+                setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
             }
-            addView(enableSwitch)
-
-            val actionBarSwitch = Switch(context).apply {
-                text = "Show Combat Buttons"
-                setTextColor(Color.WHITE)
-                tag = "actionBarSwitch"
-                isChecked = layoutData.actionBarVisible
-                setOnCheckedChangeListener { _, isChecked ->
-                    layoutData.actionBarVisible = isChecked
-                    applyControlAppearance()
-                    buttonsVisibleChangeListener?.invoke(isChecked)
-                }
-            }
-            addView(actionBarSwitch)
 
             val opacityLabel = whiteText(opacityText()).apply { tag = "opacityLabel" }
             val opacitySlider = SeekBar(context).apply {
@@ -144,28 +128,22 @@ class TouchControlOverlay @JvmOverloads constructor(
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                 })
             }
-            addSliderRow(this, opacityLabel, opacitySlider) {
-                // The slider rounds to a whole step; put the exact default back, as applyLayout does.
-                val exact = TouchControlManager.createDefaultLayout().globalOpacity
-                opacitySlider.progress = opacityToProgress(exact)
-                layoutData.globalOpacity = exact
-                refreshSliderLabels()
-                applyControlAppearance()
-            }
 
             // Resolution (render scale): lower = the game renders fewer pixels and
             // the display upscales, making the HUD/UI physically larger and easier
-            // to touch on high-DPI screens. 0 -> MIN_RENDER_SCALE, 100 -> 1.0x.
+            // to touch on high-DPI screens. 0 -> the floor (60%, or 30% unlocked), 100 -> 1.0x.
             val resolutionLabel = whiteText(resolutionText()).apply { tag = "resolutionLabel" }
             val resolutionSlider = SeekBar(context).apply {
                 max = 100
                 tag = "resolutionSlider"
-                progress = renderScaleToProgress(layoutData.renderScale)
+                progress = renderScaleToProgress(layoutData.renderScale, resolutionFloor())
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        // Moving the slider to re-map it (the floor changed) must not rewrite the scale.
+                        if (!fromUser && resolutionSliderRemapping) return
                         // Track the value live, but defer the (surface-rebuilding)
                         // apply to release so a drag doesn't thrash the EGL surface.
-                        layoutData.renderScale = progressToRenderScale(progress)
+                        layoutData.renderScale = progressToRenderScale(progress, resolutionFloor())
                         refreshSliderLabels()
                         updateGfxEnabled(panel)
                     }
@@ -175,55 +153,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                     }
                 })
             }
-            addSliderRow(this, resolutionLabel, resolutionSlider) {
-                // Setting the progress from code does not fire onStopTrackingTouch, so apply it here.
-                val before = layoutData.renderScale
-                val default = TouchControlManager.createDefaultLayout().renderScale
-                resolutionSlider.progress = renderScaleToProgress(default)
-                layoutData.renderScale = default
-                refreshSliderLabels()
-                updateGfxEnabled(panel)
-                if (default != before) renderScaleChangeListener?.invoke(default)
-            }
-
-            // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
-            // Avoid screen edges: applied to the game live.
-            addView(
-                Switch(context).apply {
-                    text = context.getString(R.string.pref_avoid_edges)
-                    setTextColor(Color.WHITE)
-                    tag = "avoidEdgesSwitch"
-                    isChecked = GfxSettings.avoidEdges(context)
-                    setOnCheckedChangeListener { _, isChecked ->
-                        GfxSettings.setAvoidEdges(context, isChecked)
-                        avoidEdgesChangeListener?.invoke()
-                    }
-                },
-            )
-
-            val fpsSwitch = Switch(context).apply {
-                text = context.getString(R.string.gfx_show_fps)
-                setTextColor(Color.WHITE)
-                tag = "fpsSwitch"
-                isChecked = GfxSettings.showFps(context)
-                setOnCheckedChangeListener { _, isChecked ->
-                    GfxSettings.setShowFps(context, isChecked)
-                    fpsChangeListener?.invoke(isChecked)
-                }
-            }
-            addView(fpsSwitch)
-
-            val cursorSwitch = Switch(context).apply {
-                text = context.getString(R.string.gfx_show_cursor)
-                setTextColor(Color.WHITE)
-                tag = "cursorSwitch"
-                isChecked = GfxSettings.showCursor(context)
-                setOnCheckedChangeListener { _, isChecked ->
-                    GfxSettings.setShowCursor(context, isChecked)
-                    cursorChangeListener?.invoke(isChecked)
-                }
-            }
-            addView(cursorSwitch)
 
             val sharpenLabel = whiteText(sharpenText(GfxSettings.sharpenPercent(context))).apply { tag = "sharpenLabel" }
             val sharpenSlider = SeekBar(context).apply {
@@ -242,24 +171,77 @@ class TouchControlOverlay @JvmOverloads constructor(
                     }
                 })
             }
+
+            addView(
+                switchRow("Show Controls", "enableSwitch", layoutData.controlsEnabled) { on ->
+                    layoutData.controlsEnabled = on
+                    applyControlAppearance()
+                },
+            )
+            addView(
+                switchRow("Show Combat Buttons", "actionBarSwitch", layoutData.actionBarVisible) { on ->
+                    layoutData.actionBarVisible = on
+                    applyControlAppearance()
+                    buttonsVisibleChangeListener?.invoke(on)
+                },
+            )
+            // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
+            addView(
+                switchRow(context.getString(R.string.gfx_show_cursor), "cursorSwitch", GfxSettings.showCursor(context)) { on ->
+                    GfxSettings.setShowCursor(context, on)
+                    cursorChangeListener?.invoke(on)
+                },
+            )
+            addView(
+                switchRow(context.getString(R.string.gfx_show_fps), "fpsSwitch", GfxSettings.showFps(context)) { on ->
+                    GfxSettings.setShowFps(context, on)
+                    fpsChangeListener?.invoke(on)
+                },
+            )
+            // Avoid screen edges: applied to the game live.
+            addView(
+                switchRow(context.getString(R.string.pref_avoid_edges), "avoidEdgesSwitch", GfxSettings.avoidEdges(context)) { on ->
+                    GfxSettings.setAvoidEdges(context, on)
+                    avoidEdgesChangeListener?.invoke()
+                },
+            )
+            addView(
+                switchRow(context.getString(R.string.gfx_unlock_low_res), "unlockLowResSwitch", GfxSettings.unlockLowResolutions(context)) { on ->
+                    GfxSettings.setUnlockLowResolutions(context, on)
+                    applyResolutionFloor()
+                },
+            )
+            addView(
+                switchRow(context.getString(R.string.gfx_sharp_hud), "sharpHudSwitch", GfxSettings.sharpHud(context)) { on ->
+                    GfxSettings.setSharpHud(context, on)
+                    gfxChangeListener?.invoke()
+                },
+            )
+            updateGfxEnabled(panel)
+
+            addSliderRow(this, opacityLabel, opacitySlider) {
+                // The slider rounds to a whole step; put the exact default back, as applyLayout does.
+                val exact = TouchControlManager.createDefaultLayout().globalOpacity
+                opacitySlider.progress = opacityToProgress(exact)
+                layoutData.globalOpacity = exact
+                refreshSliderLabels()
+                applyControlAppearance()
+            }
+            addSliderRow(this, resolutionLabel, resolutionSlider) {
+                // Setting the progress from code does not fire onStopTrackingTouch, so apply it here.
+                val before = layoutData.renderScale
+                val default = TouchControlManager.createDefaultLayout().renderScale
+                resolutionSlider.progress = renderScaleToProgress(default, resolutionFloor())
+                layoutData.renderScale = default
+                refreshSliderLabels()
+                updateGfxEnabled(panel)
+                if (default != before) renderScaleChangeListener?.invoke(default)
+            }
             addSliderRow(this, sharpenLabel, sharpenSlider) {
                 sharpenSlider.progress = 0
                 GfxSettings.setSharpenPercent(context, 0)
                 gfxChangeListener?.invoke()
             }
-
-            val sharpHudSwitch = Switch(context).apply {
-                text = context.getString(R.string.gfx_sharp_hud)
-                setTextColor(Color.WHITE)
-                tag = "sharpHudSwitch"
-                isChecked = GfxSettings.sharpHud(context)
-                setOnCheckedChangeListener { _, isChecked ->
-                    GfxSettings.setSharpHud(context, isChecked)
-                    gfxChangeListener?.invoke()
-                }
-            }
-            addView(sharpHudSwitch)
-            updateGfxEnabled(panel)
 
             // Layouts (presets, export, import) and Reset Layout share a row. The host Activity provides the
             // library (it needs the file pickers of an Activity), so Layouts stays hidden until a host sets one,
@@ -344,6 +326,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                 visibility = View.GONE
                 setOnCheckedChangeListener { _, isChecked ->
                     selectedView?.node?.autoRotate = isChecked
+                    syncFacingLock()
                 }
             }.also { addView(it) }
             val scaleLabel = whiteText("Scale").also { cachedScaleLabel = it }
@@ -400,6 +383,26 @@ class TouchControlOverlay @JvmOverloads constructor(
         addView(editorScroll)
         addView(nodePanel)
         addView(tabStrip)
+    }
+
+    private fun resolutionFloor() = TouchControlManager.minRenderScale(GfxSettings.unlockLowResolutions(context))
+
+    private var resolutionSliderRemapping = false
+
+    /**
+     * "Unlock lower resolutions" changed: the slider's range changes with it. Locking again lifts a scale below the
+     * floor back up to it and tells the game; otherwise the scale stays and only the thumb moves.
+     */
+    private fun applyResolutionFloor() {
+        val floor = resolutionFloor()
+        val before = layoutData.renderScale
+        if (layoutData.renderScale < floor) layoutData.renderScale = floor
+        resolutionSliderRemapping = true
+        editorPanel.findViewWithTag<SeekBar>("resolutionSlider")?.progress = renderScaleToProgress(layoutData.renderScale, floor)
+        resolutionSliderRemapping = false
+        refreshSliderLabels()
+        updateGfxEnabled(editorPanel)
+        if (layoutData.renderScale != before) renderScaleChangeListener?.invoke(layoutData.renderScale)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
@@ -544,6 +547,14 @@ class TouchControlOverlay @JvmOverloads constructor(
         return layoutData.controlsEnabled
     }
 
+    /** "Auto rotate player" off on the left stick: Strafe is held while the controls are on, so only the right stick turns the player. */
+    private fun syncFacingLock() {
+        StrafeInput.setFacingLocked(
+            layoutData.controlsEnabled &&
+                layoutData.nodes.any { it.type == ControlType.JOYSTICK_LEFT && it.holdFacing },
+        )
+    }
+
     private fun applyControlAppearance() {
         val enabled = layoutData.controlsEnabled
         if (!enabled) cancelActivePointers()
@@ -560,6 +571,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         // connected whenever the controls are enabled, or its glfwGetGamepadState
         // poll reports "no controller" and every touch input is dropped.
         NativeBridge.onVirtualGamepadConnected(enabled)
+        syncFacingLock()
 
         // Notify Activity if there's a listener to update static buttons (Keyboard, Gear)
         // The chrome buttons follow the controls' own opacity, including the editor's boost while arranging.
@@ -673,8 +685,21 @@ class TouchControlOverlay @JvmOverloads constructor(
             view.layout(l, t, r, b)
         }
 
+        placeTabStrip(w)
         bringChromeToFront()
         dockNodePanel()
+    }
+
+    /** Centred at the top, but clear of the game's chrome row (its right edge is the keyboard button's). */
+    private fun placeTabStrip(w: Int) {
+        val d = resources.displayMetrics.density
+        tabStrip.measure(
+            MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        val centredLeft = (w - tabStrip.measuredWidth) / 2f
+        val chromeRight = w * CHROME_ROW_RIGHT_X + resources.getDimension(R.dimen.chrome_button_size) / 2f + 12 * d
+        tabStrip.translationX = maxOf(0f, chromeRight - centredLeft)
     }
 
     fun toggleEditMode() {
@@ -817,7 +842,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         editorPanel.findViewWithTag<SeekBar>("opacitySlider")?.progress = opacityToProgress(exactOpacity)
         layoutData.globalOpacity = exactOpacity
         editorPanel.findViewWithTag<SeekBar>("resolutionSlider")?.progress =
-            renderScaleToProgress(layoutData.renderScale)
+            renderScaleToProgress(layoutData.renderScale, resolutionFloor())
         refreshSliderLabels()
         updateGfxEnabled(editorPanel)
         // In game this resizes the surface, so only when the scale actually changed: a preset
@@ -1157,7 +1182,12 @@ class TouchControlOverlay @JvmOverloads constructor(
         )
         val reserved = listOf(
             // The tab strip, and the standalone editor's Done button at the top end.
-            Box(width / 2f - 160 * d, 0f, width / 2f + 160 * d, 64 * d),
+            Box(
+                tabStrip.left + tabStrip.translationX,
+                0f,
+                tabStrip.right + tabStrip.translationX,
+                64 * d,
+            ),
             Box(width - 140 * d, 0f, width.toFloat(), 80 * d),
         )
         val control = selectedView ?: return
@@ -1182,6 +1212,9 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     companion object {
         private const val NODE_PANEL_DP = 240
+
+        /** Where the game's chrome row ends, as a fraction of the width (the keyboard button's centre, GameActivity.CHROME_KEYBOARD_X). */
+        private const val CHROME_ROW_RIGHT_X = 0.4068f
         private const val RESET_LABEL = "Reset Layout"
         private const val RESET_CONFIRM_LABEL = "Tap again to confirm"
         private const val RESET_CONFIRM_WINDOW_MS = 2500L
@@ -1199,8 +1232,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         // Hidden controls are shown faintly in edit mode so they can be re-enabled.
         private const val EDIT_HIDDEN_OPACITY = 0.3f
 
-        // Resolution slider spans render scale MIN_RENDER_SCALE..1.0 across its 0..100 range.
-        private val MIN_RENDER_SCALE = TouchControlManager.MIN_RENDER_SCALE
+        // Resolution slider spans render scale floor..1.0 across its 0..100 range (the floor is 60%, or 30% unlocked).
         private val MIN_OPACITY = TouchControlManager.MIN_OPACITY
 
         /** The slider bottoms out at MIN_OPACITY, not at invisible. */
@@ -1210,11 +1242,11 @@ class TouchControlOverlay @JvmOverloads constructor(
         private fun opacityToProgress(opacity: Float): Int =
             (((opacity - MIN_OPACITY) / (1f - MIN_OPACITY)) * 100f).toInt().coerceIn(0, 100)
 
-        private fun progressToRenderScale(progress: Int): Float =
-            MIN_RENDER_SCALE + (progress / 100f) * (1f - MIN_RENDER_SCALE)
+        private fun progressToRenderScale(progress: Int, floor: Float): Float =
+            floor + (progress / 100f) * (1f - floor)
 
-        private fun renderScaleToProgress(scale: Float): Int =
-            (((scale - MIN_RENDER_SCALE) / (1f - MIN_RENDER_SCALE)) * 100f).toInt().coerceIn(0, 100)
+        private fun renderScaleToProgress(scale: Float, floor: Float): Int =
+            (((scale - floor) / (1f - floor)) * 100f).roundToInt().coerceIn(0, 100)
     }
 }
 

@@ -15,6 +15,7 @@
     <string name="gfx_sharpen_off">銳化：關閉</string>
     <string name="gfx_sharpen_value">銳化：%1$d%%</string>
     <string name="gfx_sharp_hud">清晰HUD</string>
+    <string name="gfx_unlock_low_res">解鎖更低解析度</string>
     <string name="gfx_shader_effects">著色器特效（實驗性）</string>
     <string name="game_stopped_title">遊戲已停止</string>
     <string name="game_stopped_message">發生錯誤導致遊戲無法繼續。請分享記錄以便排查修復，然後結束並重新啟動。</string>

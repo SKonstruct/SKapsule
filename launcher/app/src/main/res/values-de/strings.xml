@@ -15,6 +15,7 @@
     <string name="gfx_sharpen_off">Schärfen: aus</string>
     <string name="gfx_sharpen_value">Schärfen: %1$d%%</string>
     <string name="gfx_sharp_hud">Scharfes HUD</string>
+    <string name="gfx_unlock_low_res">Niedrigere Auflösungen freischalten</string>
     <string name="gfx_shader_effects">Shader-Effekte (experimentell)</string>
     <string name="game_stopped_title">Das Spiel wurde beendet</string>
     <string name="game_stopped_message">Ein Fehler ist aufgetreten und das Spiel kann nicht fortgesetzt werden. Teile das Protokoll, damit es behoben werden kann, und starte es neu.</string>

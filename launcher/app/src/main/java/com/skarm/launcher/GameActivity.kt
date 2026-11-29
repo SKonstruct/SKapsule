@@ -900,7 +900,7 @@ open class GameActivity :
     /** What the game believes its window size is: the buffer itself, or what the offscreen pass reports. */
     private fun gameSize(): Pair<Int, Int> =
         if (offscreenPath && fullSurfaceWidth > 0) {
-            GfxSettings.gameSize(fullSurfaceWidth, fullSurfaceHeight, renderScale, sharpHud, shaderEffects)
+            GfxSettings.gameSize(fullSurfaceWidth, fullSurfaceHeight, renderScale, sharpHud)
         } else {
             Pair(currentBufferWidth, currentBufferHeight)
         }

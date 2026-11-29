@@ -15,6 +15,7 @@
     <string name="gfx_sharpen_off">الحدة: معطلة</string>
     <string name="gfx_sharpen_value">الحدة: %1$d%%</string>
     <string name="gfx_sharp_hud">واجهة مستخدم واضحة</string>
+    <string name="gfx_unlock_low_res">فتح دقة أقل</string>
     <string name="gfx_shader_effects">مؤثرات التظليل (تجريبي)</string>
     <string name="game_stopped_title">توقفت اللعبة</string>
     <string name="game_stopped_message">حدث خطأ ولا يمكن المتابعة. شارك السجل لإصلاحه، ثم اخرج وشغّلها مجددًا.</string>

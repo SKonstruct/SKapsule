@@ -7,8 +7,11 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Added
 
-- **Auto rotate player.** A switch in the left stick's dialog, on by default. Off, the stick no longer turns the
-  player towards where it moves them (it holds Strafe while you move). It is saved and travels with shared layouts.
+- **Unlock lower resolutions.** A switch in the settings panel lets the Resolution slider go down to 30% (it stops at
+  60% otherwise). Below about 578 px of surface height the game's own UI stops laying out, so use it with Sharp HUD
+  on, which keeps the HUD at full size. Turning it off again lifts a lower setting back to 60%.
+- **Auto rotate player.** A switch in the left stick's dialog, on by default. Off, the left stick never turns
+  the player, so only the right stick does (the game is told Strafe is held for as long as the controls are on). It is saved and travels with shared layouts.
 - **Graphics Settings** in the sidebar, below **Edit Controls**, opens the editor on its Settings page. **Avoid screen
   edges**, **Show FPS counter**, **Show mouse cursor**, **Sharpening** and **Sharp HUD** are there and no longer repeated in the sidebar.
 - **Shader effects** (experimental, off by default; sidebar > **Shader effects**): ambient occlusion, bloom and colour grading on
@@ -84,12 +87,13 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Changed
 
+- **Web account** in the sidebar is now **Web Account**.
 - **A button for Show Controls.** An eye beside the settings button turns **Show Controls** on and off, and stays on
   screen when the controls are off, so they are one tap from coming back. The button for the combat buttons shows a
   sword while they are shown and a shield while they are hidden. **Show Buttons** is now **Show Combat Buttons**.
 - **The settings panel is easier to use.** Each slider has the panel's full width on its own row, its title shows the
   current value, and a reset icon at the end puts it back to the default (Opacity, Resolution, Sharpening, and a
-  control's Scale). The heading is gone, **Layouts…** and **Reset Layout** share a row in the SKonstruct colours, and
+  control's Scale). The heading is gone, the switches come first and then the sliders (Opacity, Resolution, Sharpening), **Layouts…** and **Reset Layout** share a row in the SKonstruct colours, and
   Sharp HUD is no longer marked experimental.
 - **Steam sign-in is a QR code, or your username and password.** The first Steam launch shows a code
   in portrait, before the game turns landscape: scan it with the Steam app on your phone, or tap **Open Steam app** if Steam is on the same device, and

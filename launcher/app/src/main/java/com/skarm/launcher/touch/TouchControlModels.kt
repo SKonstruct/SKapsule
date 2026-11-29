@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.Keep
 import com.google.gson.Gson
+import com.skarm.launcher.GfxSettings
 
 /**
  * The saved centre, as a fraction of [total], for a control dragged so that [touch] plus the
@@ -117,6 +118,11 @@ object TouchControlManager {
     const val DEFAULT_LAYOUT_VERSION = 2
 
     const val MIN_RENDER_SCALE = 0.6f
+
+    /** The Resolution slider's floor with "Unlock lower resolutions" on. */
+    const val UNLOCKED_MIN_RENDER_SCALE = 0.3f
+
+    fun minRenderScale(unlocked: Boolean): Float = if (unlocked) UNLOCKED_MIN_RENDER_SCALE else MIN_RENDER_SCALE
     const val MAX_RENDER_SCALE = 1.0f
 
     /** Per-control size multiplier bounds; the editor's slider and imported layouts share them. */
@@ -163,7 +169,7 @@ object TouchControlManager {
             // Gson zero-fills fields missing from layouts saved before renderScale
             // existed, which would give a 0 scale (a 1x1 framebuffer). Clamp to the
             // valid range so old saves stay renderable.
-            data.renderScale = data.renderScale.coerceIn(MIN_RENDER_SCALE, MAX_RENDER_SCALE)
+            data.renderScale = data.renderScale.coerceIn(minRenderScale(GfxSettings.unlockLowResolutions(context)), MAX_RENDER_SCALE)
             // Was unclamped: a layout saved before the floor existed (or zero-filled by
             // Gson) left every control invisible with no way back except Reset.
             data.globalOpacity = data.globalOpacity.coerceIn(MIN_OPACITY, 1f)

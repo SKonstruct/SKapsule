@@ -389,7 +389,8 @@
                 android:id="@+id/sidebar_btn_share_logs"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_share_logs"
                 android:textColor="#FFFFFF"
@@ -403,7 +404,8 @@
                 android:id="@+id/sidebar_btn_download_mods"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_download_mods"
                 android:textColor="#FFFFFF"
@@ -417,7 +419,8 @@
                 android:id="@+id/sidebar_btn_reset_game"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_reset_game"
                 android:textColor="#FFFFFF"
@@ -431,7 +434,8 @@
                 android:id="@+id/sidebar_btn_open_folder"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_open_folder"
                 android:textColor="#FFFFFF"
@@ -445,7 +449,8 @@
                 android:id="@+id/sidebar_btn_web_account"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_web_account"
                 android:textColor="#FFFFFF"
@@ -459,7 +464,8 @@
                 android:id="@+id/sidebar_btn_edit_controls"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_edit_controls"
                 android:textColor="#FFFFFF"
@@ -473,7 +479,8 @@
                 android:id="@+id/sidebar_btn_graphics_settings"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_graphics_settings"
                 android:textColor="#FFFFFF"
@@ -487,7 +494,8 @@
                 android:id="@+id/sidebar_btn_check_updates"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_check_updates"
                 android:textColor="#FFFFFF"
@@ -501,7 +509,8 @@
                 android:id="@+id/sidebar_btn_github"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_github"
                 android:textColor="#FFFFFF"
@@ -515,7 +524,8 @@
                 android:id="@+id/sidebar_btn_discord"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_discord"
                 android:textColor="#FFFFFF"
@@ -529,7 +539,8 @@
                 android:id="@+id/sidebar_btn_language"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_language"
                 android:textColor="#FFFFFF"
@@ -551,7 +562,8 @@
                 android:id="@+id/sidebar_btn_logout"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
                 android:layout_width="match_parent"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
                 android:gravity="start|center_vertical"
                 android:text="@string/sidebar_logout"
                 android:textColor="#FF4D4D"
@@ -568,61 +580,66 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="16dp" />
 
-            <!-- Java heap cap -->
+            <!-- Java heap cap: the label has its own line so the stepper cannot squeeze it to a column of letters -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="6dp">
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="8dp"
+                    android:paddingBottom="2dp"
                     android:text="@string/pref_max_ram"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_ram_minus"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:insetLeft="7dp"
-                    android:insetRight="7dp"
-                    android:insetTop="9dp"
-                    android:insetBottom="9dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:padding="0dp"
-                    android:text="@string/ram_decrease"
-                    android:textColor="#FFFFFF" />
-
-                <TextView
-                    android:id="@+id/text_ram_value"
-                    android:layout_width="64dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp"
-                    tools:text="1024 MB" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical|end">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_ram_plus"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:insetLeft="7dp"
-                    android:insetRight="7dp"
-                    android:insetTop="9dp"
-                    android:insetBottom="9dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:padding="0dp"
-                    android:text="@string/ram_increase"
-                    android:textColor="#FFFFFF" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_ram_minus"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:insetLeft="7dp"
+                        android:insetRight="7dp"
+                        android:insetTop="9dp"
+                        android:insetBottom="9dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="0dp"
+                        android:text="@string/ram_decrease"
+                        android:textColor="#FFFFFF" />
+
+                    <TextView
+                        android:id="@+id/text_ram_value"
+                        android:layout_width="64dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        tools:text="1024 MB" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_ram_plus"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:insetLeft="7dp"
+                        android:insetRight="7dp"
+                        android:insetTop="9dp"
+                        android:insetBottom="9dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="0dp"
+                        android:text="@string/ram_increase"
+                        android:textColor="#FFFFFF" />
+                </LinearLayout>
             </LinearLayout>
 
             <TextView

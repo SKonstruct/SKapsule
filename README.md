@@ -223,6 +223,7 @@ offers that trade-off, with a floor we know is safe. FPS override stays enabled.
 
 The in-game settings panel (the ⚙ button) has, below **Resolution**: **Show FPS counter** (on by
 default), **Sharpening** (0 to 100%, off by default) and **Sharp HUD** (off by default).
+**Unlock lower resolutions** lets Resolution go down to 30% (60% otherwise); the game's UI needs Sharp HUD below about 578 px of surface height.
 Sharpening and Sharp HUD draw the game off-screen first; Sharp HUD needs Resolution below 100%, and
 draws the HUD at the screen's full resolution, so the HUD comes out smaller.
 
@@ -245,8 +246,8 @@ In game, a row of buttons sits top-left: **ESC, Settings, Show Controls, Combat 
 (shield while hidden) is a shortcut for **Show Combat Buttons**, which is off at every start of the app (it is not saved)
 and hides every button except ESC, leaving the joysticks and this row. The eye turns **Show Controls** on and off, taking
 the keyboard and combat-buttons buttons with it; Settings and the eye stay so the controls are one tap from coming back.
-All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the stick
-holds Strafe while you move, so the player no longer turns towards where it moves.
+All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the left stick
+never turns the player; only the right stick does.
 
 ## News card
 

@@ -15,6 +15,7 @@
     <string name="gfx_sharpen_off">Netteté : désactivée</string>
     <string name="gfx_sharpen_value">Netteté : %1$d%%</string>
     <string name="gfx_sharp_hud">HUD net</string>
+    <string name="gfx_unlock_low_res">Débloquer les résolutions plus basses</string>
     <string name="gfx_shader_effects">Effets de shaders (expérimental)</string>
     <string name="game_stopped_title">Le jeu s\'est arrêté</string>
     <string name="game_stopped_message">Une erreur est survenue et le jeu ne peut pas continuer. Partagez le journal pour corriger le problème, puis quittez et relancez.</string>

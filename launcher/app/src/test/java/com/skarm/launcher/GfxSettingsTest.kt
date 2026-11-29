@@ -15,13 +15,12 @@ class GfxSettingsTest {
     }
 
     @Test
-    fun theShaderEffectsNeedTheOffscreenPathAndLayTheGameOutAtFullSize() {
+    fun theShaderEffectsNeedTheOffscreenPathButNeverChangeTheSize() {
         assertTrue(GfxSettings.usesOffscreen(1.0f, 0, false, true))
         assertTrue(GfxSettings.usesOffscreen(0.6f, 0, false, true))
         assertFalse(GfxSettings.usesOffscreen(1.0f, 0, false, false))
-        // The effects keep the HUD out of the picture, so the game lays out at the window's size whatever the scale.
-        assertEquals(Pair(2856, 1280), GfxSettings.gameSize(2856, 1280, 0.6f, false, true))
-        assertEquals(Pair(1714, 768), GfxSettings.gameSize(2856, 1280, 0.6f, false, false))
+        // The size depends on Resolution and Sharp HUD only: with the effects on, the HUD still follows the slider.
+        assertEquals(Pair(1714, 768), GfxSettings.gameSize(2856, 1280, 0.6f, false))
     }
 
     @Test
@@ -43,5 +42,11 @@ class GfxSettingsTest {
         assertEquals(1, GfxSettings.scaled(1, 0.25f))
         assertEquals(3, GfxSettings.scaled(5, 0.5f))
         assertEquals(578, GfxSettings.scaled(963, 0.6f))
+    }
+
+    @Test
+    fun theResolutionFloorIsSixtyPercentOrThirtyUnlocked() {
+        assertEquals(0.6f, com.skarm.launcher.touch.TouchControlManager.minRenderScale(false), 0f)
+        assertEquals(0.3f, com.skarm.launcher.touch.TouchControlManager.minRenderScale(true), 0f)
     }
 }
