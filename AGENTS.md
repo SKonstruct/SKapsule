@@ -223,6 +223,13 @@ tap has had 120 ms to turn the player. Never while the right stick or a fresh ta
 The rule is `strafeHeld` (unit-tested in `StrafeRuleTest`); the right stick's own aim hold keeps Strafe off for 200 ms after
 release. Facing from the right stick wins over the left stick's inside the game, so releasing Strafe costs nothing.
 
+## Staged jars
+
+`GameActivity.prelaunchProblem` re-copies `sk-bootstrap.jar` and `getdown-pro.jar` from the APK on every game start, and the
+cacio and frenchpress jars are re-staged too, so an app update never keeps an older jar. Natives that the bootstrap jar must
+implement are registered apart from the main list (`sklauncher.c`, `nativeCombatState`): `RegisterNatives` stops at the first
+method a jar lacks, so a jar without it must cost only that signal.
+
 ## Combat buttons
 
 **Combat buttons follow the game** (`PlaceHook`, `PlaceInstrumenter`, `SkClassLoader` in `external/bootstrap`, shared by

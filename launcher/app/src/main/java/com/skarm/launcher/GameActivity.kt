@@ -1051,7 +1051,8 @@ open class GameActivity :
         // Always re-stage: an app update must replace it, and a copy killed halfway is a broken jar.
         runCatching {
             SkInstaller.stageBootstrapJar(this)
-            if (!SkInstaller.isUsableJar(SkInstaller.getdownJar(this))) SkInstaller.stageGetdownJar(this)
+            // Both jars come from this APK, so both are copied afresh: an update must replace what an older one staged.
+            SkInstaller.stageGetdownJar(this)
         }.onFailure {
             Log.e(TAG, "Could not stage the bootstrap jars", it)
             return getString(R.string.boot_error_stage)

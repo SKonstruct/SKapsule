@@ -1257,8 +1257,6 @@ static void *jvm_thread_main(void *arg) {
                   (void *)sk_native_boot_failed },
                 { "nativeSteamKeepAlive", "(Z)V",
                   (void *)sk_native_steam_keep_alive },
-                { "nativeCombatState", "(I)V",
-                  (void *)sk_native_combat_state },
                 { "nativeShowSignIn", "(Ljava/lang/String;Ljava/lang/String;)V",
                   (void *)sk_native_show_sign_in },
                 { "nativeHideSignIn", "()V",
@@ -1278,8 +1276,18 @@ static void *jvm_thread_main(void *arg) {
                                                sizeof(m) / sizeof(m[0]));
             if (rrc != 0) {
                 LOGE("RegisterNatives on SkBootstrap failed: rc=%d", rrc);
+                (*env)->ExceptionClear(env);
             } else {
                 LOGI("RegisterNatives on SkBootstrap OK");
+            }
+            // Alone, because RegisterNatives stops at a method the jar lacks: a sk-bootstrap.jar without the combat
+            // hook must lose only the combat buttons' signal, never the sign-in natives above.
+            JNINativeMethod combat[] = {
+                { "nativeCombatState", "(I)V", (void *)sk_native_combat_state },
+            };
+            if ((*env)->RegisterNatives(env, skBoot, combat, 1) != 0) {
+                LOGW("nativeCombatState not in sk-bootstrap.jar; the combat buttons stay on");
+                (*env)->ExceptionClear(env);
             }
             (*env)->DeleteLocalRef(env, skBoot);
         }
