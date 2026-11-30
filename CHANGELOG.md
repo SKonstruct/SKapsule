@@ -16,7 +16,7 @@ Notable changes per release. Versions are the git tags the APKs are built from
   while you walk). Not yet tried with two fingers on a device.
 - **The combat buttons follow the game.** They show in a level and hide in Haven, menus and on the character screen,
   with no switch to flip. The game tells the app when a level starts or ends; if it cannot, they show whenever
-  **Show Controls** is on. The **Show Combat Buttons** switch and the sword/shield button are gone, and the keyboard
+  **Show Controls** is on. The old switch for them is gone, and the keyboard
   button took the free place beside the eye.
 - **Show Controls keeps ESC and the keyboard.** Turning the controls off no longer hides ESC or the keyboard button,
   so a menu can always be left.
@@ -25,7 +25,7 @@ Notable changes per release. Versions are the git tags the APKs are built from
   60% otherwise). Below about 578 px of surface height the game's own UI stops laying out, so use it with Sharp HUD
   on, which keeps the HUD at full size. Turning it off again lifts a lower setting back to 60%.
 - **Auto rotate player.** A switch in the left stick's dialog, on by default. Off, the left stick never turns
-  the player, so only the right stick does (the game is told Strafe is held for as long as the controls are on). It is saved and travels with shared layouts.
+  the player, so only the right stick does (while only the left stick moves you the player keeps facing where they are; the right stick and a tap turn them). It is saved and travels with shared layouts.
 - **Graphics Settings** in the sidebar, below **Edit Controls**, opens the editor on its Settings page. **Avoid screen
   edges**, **Show FPS counter**, **Show mouse cursor**, **Sharpening** and **Sharp HUD** are there and no longer repeated in the sidebar.
 - **Shader effects** (experimental, off by default; sidebar > **Shader effects**): ambient occlusion, bloom and colour grading on
@@ -47,7 +47,7 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **Layouts: presets, export and import.** **Layouts…** in the Edit Controls panel keeps named presets of your
   control layout (plus the built-in default), and exports or imports one as a `.json` file through the system
   file picker. A layout exported here imports on SKapsule for iOS, and the other way round. Only the
-  arrangement travels: where each control sits, its size and whether it shows, plus opacity and **Show Combat Buttons**.
+  arrangement travels: where each control sits, its size and whether it shows, plus opacity.
   Resolution and **Show Controls** stay yours, and a file can never change what a control does. Importing saves a
   new preset and asks before applying it.
 - **Mods apply by themselves.** There is no Apply Mods button: when the mods folder changes (a download, or a
@@ -109,8 +109,7 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **Auto Target** starts off on a fresh install (the game turns it on by default); an existing install keeps its choice.
 - **Web account** in the sidebar is now **Web Account**.
 - **A button for Show Controls.** An eye beside the settings button turns **Show Controls** on and off, and stays on
-  screen when the controls are off, so they are one tap from coming back. The button for the combat buttons shows a
-  sword while they are shown and a shield while they are hidden. **Show Buttons** is now **Show Combat Buttons**.
+  screen when the controls are off, so they are one tap from coming back.
 - **The settings panel is easier to use.** Each slider has the panel's full width on its own row, its title shows the
   current value, and a reset icon at the end puts it back to the default (Opacity, Resolution, Sharpening, and a
   control's Scale). The heading is gone, the switches come first and then the sliders (Opacity, Resolution, Sharpening), **Layouts…** and **Reset Layout** share a row in the SKonstruct colours, and
@@ -126,14 +125,9 @@ Notable changes per release. Versions are the git tags the APKs are built from
   is two columns, the bottom row has one even spacing), the sticks float, and opacity starts at half of the slider
   (it was 40%, then full). Every button, ESC included, is a fifth smaller. **Reset Layout** and new installs get it;
   layouts you already saved keep their positions and opacity, and the smaller buttons apply to them too.
-- **Reset Layout tells you when the default changed.** A dot flashes on **Reset Layout** until you reset (or
-  load a preset or file), so you can try the new controls when you like.
-- **Show Combat Buttons starts off every time.** Each start of the app begins with only ESC and the sticks showing; the eye
-  button or the switch brings the buttons back for that session. The choice is no longer saved, and importing a layout
-  does not change it.
 - **The Steam sign-in dialog uses the SKonstruct colours** (from the brand tokens), including the new
   username and password form.
-- **The settings, Show Controls, combat-buttons and keyboard buttons match the other buttons.** They use the same translucent fill and the same
+- **The settings, Show Controls and keyboard buttons match the other buttons.** They use the same translucent fill and the same
   opacity, including the boost while you arrange controls. Their default spot moved to the top, level with ESC.
 - **The control editor's dialog opens in the middle of the screen**, or as near to it as it can be while clearing the selected control.
 - **Open Folder goes straight to the Files app**, on the game folder, instead of asking which app to open it with.
