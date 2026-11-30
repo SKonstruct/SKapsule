@@ -14,7 +14,6 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **Show Controls keeps ESC and the keyboard.** Turning the controls off no longer hides ESC or the keyboard button,
   so a menu can always be left.
 - **Got a PC? Try SKradle!** under the credit on the launcher, with SKradle linking to its page.
-
 - **Unlock lower resolutions.** A switch in the settings panel lets the Resolution slider go down to 30% (it stops at
   60% otherwise). Below about 578 px of surface height the game's own UI stops laying out, so use it with Sharp HUD
   on, which keeps the HUD at full size. Turning it off again lifts a lower setting back to 60%.
