@@ -225,8 +225,10 @@ release. Facing from the right stick wins over the left stick's inside the game,
 
 ## Staged jars
 
-`GameActivity.prelaunchProblem` re-copies `sk-bootstrap.jar` and `getdown-pro.jar` from the APK on every game start, and the
-cacio and frenchpress jars are re-staged too, so an app update never keeps an older jar. Natives that the bootstrap jar must
+`SkInstaller.stagedFromThisApk` decides whether `sk-bootstrap.jar`, `getdown-pro.jar` and the cacio and frenchpress jars
+need copying: a stamp in `filesDir` holds the APK's `lastUpdateTime` (it moves with every install, a dev reinstall of the same
+version included), and a jar that no longer opens counts as stale too. So an app update never keeps an older jar, and a launch
+that changed nothing copies nothing. Natives that the bootstrap jar must
 implement are registered apart from the main list (`sklauncher.c`, `nativeCombatState`): `RegisterNatives` stops at the first
 method a jar lacks, so a jar without it must cost only that signal.
 

@@ -17,7 +17,7 @@ import java.io.File
  * loading it for Web would silently re-use Steam. The jar is still staged on first use.
  *
  * Built from the frenchpress submodule via scripts/build-frenchpress-android.sh.
- * Always re-staged (like cacio/sk-bootstrap) so a rebuilt jar propagates next launch.
+ * Re-staged whenever the APK changed since (like cacio/sk-bootstrap), so a rebuilt jar propagates next launch.
  */
 object FrenchpressInstaller {
 
@@ -37,15 +37,17 @@ object FrenchpressInstaller {
     fun credFile(context: Context): File =
         File(context.filesDir, "home/$DIR_NAME/steam.creds")
 
-    /** Re-stages frenchpress.jar from assets and returns the install dir. */
+    /** Stages frenchpress.jar from assets, unless it already came from this APK, and returns the install dir. */
     fun stage(context: Context): File {
         val home = homeDir(context)
         home.mkdirs()
         val target = jar(context)
+        if (SkInstaller.stagedFromThisApk(context, DIR_NAME, listOf(target))) return home
         context.assets.open("$DIR_NAME/$JAR_NAME").use { input ->
             target.outputStream().use { out -> input.copyTo(out) }
         }
         target.setReadable(true, false)
+        SkInstaller.markStagedFromThisApk(context, DIR_NAME)
         Log.i(TAG, "Staged frenchpress jar at $target")
         return home
     }

@@ -1048,11 +1048,10 @@ open class GameActivity :
      * NoClassDefFoundError and a game that never starts.
      */
     private fun prelaunchProblem(): String? {
-        // Always re-stage: an app update must replace it, and a copy killed halfway is a broken jar.
+        // Copied again only when the APK changed since (an update must replace them) or a jar no longer opens
+        // (a copy killed halfway is a broken jar).
         runCatching {
-            SkInstaller.stageBootstrapJar(this)
-            // Both jars come from this APK, so both are copied afresh: an update must replace what an older one staged.
-            SkInstaller.stageGetdownJar(this)
+            SkInstaller.stageBundledJars(this)
         }.onFailure {
             Log.e(TAG, "Could not stage the bootstrap jars", it)
             return getString(R.string.boot_error_stage)

@@ -12,8 +12,8 @@ import java.io.File
  * and cacio-tta doubles as the -javaagent that preloads them; see the JVM wiring
  * in sklauncher.c.
  *
- * Built from the caciocavallo17 submodule via scripts/build-cacio.sh. Always
- * re-staged (like sk-bootstrap.jar) so a rebuilt jar propagates on next launch.
+ * Built from the caciocavallo17 submodule via scripts/build-cacio.sh. Re-staged
+ * whenever the APK changed since (like sk-bootstrap.jar), so a rebuilt jar propagates.
  */
 object CacioInstaller {
 
@@ -25,10 +25,11 @@ object CacioInstaller {
     fun sharedJar(context: Context): File = File(homeDir(context), "cacio-shared.jar")
     fun ttaJar(context: Context): File = File(homeDir(context), "cacio-tta.jar")
 
-    /** Re-stages the cacio jars from assets and returns the install dir. */
+    /** Stages the cacio jars from assets, unless they already came from this APK, and returns the install dir. */
     fun stage(context: Context): File {
         val home = homeDir(context)
         home.mkdirs()
+        if (SkInstaller.stagedFromThisApk(context, DIR_NAME, JARS.map { File(home, it) })) return home
         for (name in JARS) {
             val target = File(home, name)
             context.assets.open("$DIR_NAME/$name").use { input ->
@@ -36,6 +37,7 @@ object CacioInstaller {
             }
             target.setReadable(true, false)
         }
+        SkInstaller.markStagedFromThisApk(context, DIR_NAME)
         Log.i(TAG, "Staged cacio jars at $home (${JARS.joinToString()})")
         return home
     }

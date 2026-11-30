@@ -118,6 +118,35 @@ object SkInstaller {
         Log.i(TAG, "Staged getdown-pro.jar (${getdownJar(context).length()} bytes)")
     }
 
+    /**
+     * Whether the jars staged under [key] were copied from this very APK (not an older one) and still open.
+     * The stamp is the APK's last update time, which moves with every install of the app, a dev reinstall of the
+     * same version included. It lives in filesDir, outside the folders getdown manages.
+     */
+    internal fun stagedFromThisApk(context: Context, key: String, jars: List<File>): Boolean {
+        val current = runCatching {
+            File(context.filesDir, ".staged-$key").readText() == apkStamp(context)
+        }.getOrDefault(false)
+        return current && jars.all(::isUsableJar)
+    }
+
+    /** Records that the jars under [key] now match this APK; call it after copying them. */
+    internal fun markStagedFromThisApk(context: Context, key: String) {
+        runCatching { File(context.filesDir, ".staged-$key").writeText(apkStamp(context)) }
+    }
+
+    private fun apkStamp(context: Context): String =
+        context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
+
+    /** Copies sk-bootstrap.jar and getdown-pro.jar from the APK unless they already came from it. */
+    fun stageBundledJars(context: Context) {
+        val jars = listOf(bootstrapJar(context), getdownJar(context))
+        if (stagedFromThisApk(context, "sk", jars)) return
+        stageBootstrapJar(context)
+        stageGetdownJar(context)
+        markStagedFromThisApk(context, "sk")
+    }
+
     /** Re-copies sk-bootstrap.jar from the APK; cheap, and an app update must replace it. */
     fun stageBootstrapJar(context: Context) {
         codeDir(context).mkdirs()
