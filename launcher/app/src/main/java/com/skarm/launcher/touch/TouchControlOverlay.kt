@@ -538,9 +538,9 @@ class TouchControlOverlay @JvmOverloads constructor(
         return layoutData.controlsEnabled
     }
 
-    /** "Auto rotate player" off on the left stick: Strafe is held while the controls are on, so only the right stick turns the player. */
+    /** "Auto rotate player" off on the left stick (and the controls on): [StrafeInput] keeps the player facing where they are while only the left stick moves them. */
     private fun syncFacingLock() {
-        StrafeInput.setFacingLocked(
+        StrafeInput.setAutoRotateOff(
             layoutData.controlsEnabled &&
                 layoutData.nodes.any { it.type == ControlType.JOYSTICK_LEFT && it.holdFacing },
         )
@@ -986,6 +986,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                         syncMouseButtons(event.buttonState, x, y)
                     } else {
                         cursorButton = glfwButton(event)
+                        if (layoutData.controlsEnabled) StrafeInput.setTapping(true)
                         cursorTouchListener?.invoke(MotionEvent.ACTION_DOWN, x, y, cursorButton)
                     }
                 }
@@ -1033,6 +1034,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                             MotionEvent.ACTION_UP, event.getX(index), event.getY(index),
                             cursorButton,
                         )
+                        StrafeInput.setTapping(false)
                     }
                     StrafeInput.reassert()
                 }
@@ -1086,6 +1088,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                 cursorIsMouse = false
             } else {
                 cursorTouchListener?.invoke(MotionEvent.ACTION_UP, cursorX, cursorY, cursorButton)
+                StrafeInput.setTapping(false)
             }
         }
     }

@@ -1009,8 +1009,8 @@ class LauncherActivity : AppCompatActivity() {
             views.newsEndsIn.text = status
             val endingSoon = event.isEndingSoon()
             views.newsEndsIn.backgroundTintList =
-                if (endingSoon) ColorStateList.valueOf(NEWS_ENDING_SOON_COLOR) else null
-            views.newsEndsIn.setTextColor(if (endingSoon) NEWS_ENDING_SOON_TEXT else Color.WHITE)
+                if (endingSoon) ColorStateList.valueOf(getColor(R.color.brand_warning)) else null
+            views.newsEndsIn.setTextColor(getColor(if (endingSoon) R.color.brand_ground else R.color.brand_on_pink))
             views.newsTitle.text = event.title
             views.newsBody.text = event.body
             views.newsBody.visibility = if (event.body.isEmpty()) View.GONE else View.VISIBLE
@@ -1284,8 +1284,6 @@ class LauncherActivity : AppCompatActivity() {
         private const val NEWS_DOT_ON = 0xFFFFFFFF.toInt()
         private const val NEWS_DOT_OFF = 0x59FFFFFF
         // KnightLauncher's CustomColors.WARNING, with dark text as on its badge.
-        private const val NEWS_ENDING_SOON_COLOR = 0xFFFBC65B.toInt()
-        private const val NEWS_ENDING_SOON_TEXT = 0xFF202020.toInt()
         private const val TAG = "LauncherActivity"
         const val EXTRA_LOGIN_MODE = "com.skarm.launcher.LOGIN_MODE"
         /** Scales a Steam-only count to an estimated total including standalone players. */

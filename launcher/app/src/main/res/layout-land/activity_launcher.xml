@@ -327,7 +327,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toStartOf="@id/land_split"
             android:layout_width="0dp"
-            android:layout_height="112dp"
+            android:layout_height="129dp"
             android:layout_marginTop="24dp"
             android:visibility="gone"
             android:foreground="?attr/selectableItemBackground"

@@ -1,0 +1,54 @@
+package com.skarm.launcher
+
+import com.skarm.launcher.touch.ControlType
+import com.skarm.launcher.touch.TouchControlManager
+import com.google.gson.Gson
+import com.skarm.launcher.touch.TouchLayoutData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LayoutMigrationTest {
+    private fun older() = TouchControlManager.createDefaultLayout().also { layout ->
+        layout.defaultVersion = TouchControlManager.DEFAULT_LAYOUT_VERSION - 1
+        layout.globalOpacity = 0.35f
+        layout.controlsEnabled = false
+        layout.renderScale = 0.8f
+        layout.nodes.first { it.id == "btn_esc" }.xPercent = 0.9f
+        layout.nodes.first { it.type == ControlType.JOYSTICK_LEFT }.autoRotate = false
+    }
+
+    @Test
+    fun anOlderLayoutGetsTheCurrentArrangementAndKeepsWhatThePlayerChose() {
+        val reset = TouchControlManager.resetToCurrentDefault(older())
+        val current = TouchControlManager.createDefaultLayout()
+
+        assertEquals(TouchControlManager.DEFAULT_LAYOUT_VERSION, reset.defaultVersion)
+        assertEquals(current.nodes.first { it.id == "btn_esc" }.xPercent, reset.nodes.first { it.id == "btn_esc" }.xPercent, 0f)
+        assertEquals(0.35f, reset.globalOpacity, 0f)
+        assertFalse(reset.controlsEnabled)
+        assertEquals(0.8f, reset.renderScale, 0f)
+        assertFalse(reset.nodes.first { it.type == ControlType.JOYSTICK_LEFT }.autoRotate)
+        assertTrue(reset.nodes.first { it.type == ControlType.JOYSTICK_RIGHT }.autoRotate)
+    }
+
+    @Test
+    fun aLayoutOfTheLastReleaseIsReadAsOlderAndKeepsAutoRotateOn() {
+        // What v2.4.6 saved: no defaultVersion, no holdFacing, actionBarVisible persisted, its own default opacity.
+        val v246 = """{"globalOpacity":0.4,"controlsEnabled":true,"actionBarVisible":true,"renderScale":0.75,
+            "nodes":[{"id":"joy_move","type":"JOYSTICK_LEFT","xPercent":0.2,"yPercent":0.6,"scale":1.0,"visible":true,
+            "buttonCode":-1,"isAxisTrigger":false,"isToggle":false,"label":"","keyCode":-1},
+            {"id":"btn_esc","type":"BUTTON","xPercent":0.06,"yPercent":0.1,"scale":1.0,"visible":true,
+            "buttonCode":-1,"isAxisTrigger":false,"isToggle":false,"label":"ESC","keyCode":256}]}"""
+        val saved = Gson().fromJson(v246, TouchLayoutData::class.java)
+        assertTrue(saved.defaultVersion < TouchControlManager.DEFAULT_LAYOUT_VERSION)
+
+        val reset = TouchControlManager.resetToCurrentDefault(saved)
+        assertEquals(TouchControlManager.DEFAULT_OPACITY, reset.globalOpacity, 0f)
+        assertEquals(0.75f, reset.renderScale, 0f)
+        assertTrue(reset.controlsEnabled)
+        assertTrue(reset.nodes.first { it.type == ControlType.JOYSTICK_LEFT }.autoRotate)
+        assertEquals(TouchControlManager.createDefaultLayout().nodes.map { it.id }, reset.nodes.map { it.id })
+    }
+}

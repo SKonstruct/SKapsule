@@ -215,6 +215,14 @@ with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer h
 
 ---
 
+## Strafe
+
+`StrafeInput` owns the game's Strafe (R3). Held, the game keeps the player facing where they are, so it is held only for
+the Strafe button's latch and for the left stick moving the player alone: with "Auto rotate player" off, or after a screen
+tap has had 120 ms to turn the player. Never while the right stick or a fresh tap aims, or they could not turn the player.
+The rule is `strafeHeld` (unit-tested in `StrafeRuleTest`); the right stick's own aim hold keeps Strafe off for 200 ms after
+release. Facing from the right stick wins over the left stick's inside the game, so releasing Strafe costs nothing.
+
 ## Combat buttons
 
 **Combat buttons follow the game** (`PlaceHook`, `PlaceInstrumenter`, `SkClassLoader` in `external/bootstrap`, shared by

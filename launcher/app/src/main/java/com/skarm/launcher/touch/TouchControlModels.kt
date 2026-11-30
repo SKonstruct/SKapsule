@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.Keep
 import com.google.gson.Gson
+import kotlin.math.abs
 import com.skarm.launcher.GfxSettings
 
 /**
@@ -109,6 +110,16 @@ object TouchControlManager {
     const val ESC_X = 0.197f
     const val ESC_Y = 0.05f
 
+    /** Both sticks share one size and height, so the pads mirror each other and reach the buttons above them. */
+    private const val STICK_Y = 0.60f
+    private const val STICK_SCALE = 1.10f
+
+    /** The column of attacks 1-3 and Strafe, clear of the left stick's pad. */
+    private const val ATTACKS_X = 0.36f
+
+    /** What the last release (v2.4.6) started with: a saved opacity equal to it was never changed. */
+    private const val RELEASED_DEFAULT_OPACITY = 0.4f
+
     const val MIN_OPACITY = 0.2f
     /** Half way along the opacity slider (MIN_OPACITY to 1). */
     const val DEFAULT_OPACITY = 0.6f
@@ -117,7 +128,7 @@ object TouchControlManager {
      * Bumped whenever the default layout changes in a way worth trying. A saved layout made from an
      * older default gets a mark on Reset Layout, so the new controls are one tap away.
      */
-    const val DEFAULT_LAYOUT_VERSION = 2
+    const val DEFAULT_LAYOUT_VERSION = 3
 
     const val MIN_RENDER_SCALE = 0.6f
 
@@ -183,11 +194,31 @@ object TouchControlManager {
                 ACTION_BAR_LABELS[node.id]?.let { node.copy(label = it) } ?: node
             }
             if (data.nodes.none { it.id == "btn_attack" }) data.nodes.add(defaultAttackNode())
+            if (data.defaultVersion < DEFAULT_LAYOUT_VERSION) {
+                // Made from an older default: start over from the current one, once.
+                return resetToCurrentDefault(data).also { saveLayout(context, it) }
+            }
             data
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse touch layout data", e)
             createDefaultLayout()
         }
+    }
+
+    /**
+     * The current default arrangement for a layout made from an older default. What the player chose about how the
+     * controls behave is kept: opacity, Show Controls, the resolution and Auto rotate player. Layouts of the last
+     * release (v2.4.6) have no `defaultVersion` and no `holdFacing` (both read as 0 / off, so Auto rotate stays on),
+     * and their opacity of 0.4 was that release's default, not a choice, so it takes the current default.
+     */
+    internal fun resetToCurrentDefault(old: TouchLayoutData): TouchLayoutData {
+        val fresh = createDefaultLayout()
+        if (abs(old.globalOpacity - RELEASED_DEFAULT_OPACITY) > 0.005f) fresh.globalOpacity = old.globalOpacity
+        fresh.controlsEnabled = old.controlsEnabled
+        fresh.renderScale = old.renderScale
+        val autoRotate = old.nodes.firstOrNull { it.type == ControlType.JOYSTICK_LEFT }?.autoRotate ?: true
+        fresh.nodes.filter { it.type == ControlType.JOYSTICK_LEFT }.forEach { it.autoRotate = autoRotate }
+        return fresh
     }
 
     fun saveLayout(context: Context, layout: TouchLayoutData) {
@@ -210,44 +241,45 @@ object TouchControlManager {
 
     fun createDefaultLayout(): TouchLayoutData {
         // Positions are the author's hand-tuned layout, snapped to a grid (the iOS port holds the same numbers,
-        // SKTouchControls.m): the sticks mirror each other, the right cluster is two columns by four rows, and
-        // the bottom row is one even pitch with a wider gap between the attacks and the items.
+        // SKTouchControls.m): the sticks mirror each other and are the same size, the right cluster is a column of
+        // four (Prev Weap, Attack, Defend, Next Weap) with Bash and Dodge in a row beside Prev Weap, the attacks 1-3
+        // and Strafe are a column right of the left stick, and the items 4-7 are the bottom row.
         val layout = TouchLayoutData(defaultVersion = DEFAULT_LAYOUT_VERSION)
 
         // Both sticks float: each appears under the thumb inside a square pad in its half of the screen.
         // Left Joystick (Move)
-        layout.nodes.add(ControlNode("joy_move", ControlType.JOYSTICK_LEFT, 0.205f, 0.617f))
+        layout.nodes.add(ControlNode("joy_move", ControlType.JOYSTICK_LEFT, 0.20f, STICK_Y, scale = STICK_SCALE))
 
         // Right Joystick (Face) - hold to charge / aim, tap to Primary Attack;
         // handled in the Joystick implementation.
-        layout.nodes.add(ControlNode("joy_face", ControlType.JOYSTICK_RIGHT, 0.795f, 0.617f))
+        layout.nodes.add(ControlNode("joy_face", ControlType.JOYSTICK_RIGHT, 0.80f, STICK_Y, scale = STICK_SCALE))
 
         // Escape - taps the ESC key (opens/closes SK menus). Top-left, level with the chrome row beside it.
         layout.nodes.add(ControlNode("btn_esc", ControlType.BUTTON, ESC_X, ESC_Y, keyCode = KEY_ESCAPE, label = "ESC"))
 
-        // Strafe (R3) - toggle button above the bottom row's second button, level with Next Weap.
-        layout.nodes.add(ControlNode("btn_strafe", ControlType.BUTTON, 0.3517f, 0.768f, buttonCode = GP_BTN_RIGHT_THUMB, isToggle = true, label = "Strafe"))
+        // Strafe (R3) - toggle button at the foot of the attacks' column.
+        layout.nodes.add(ControlNode("btn_strafe", ControlType.BUTTON, ATTACKS_X, 0.72f, buttonCode = GP_BTN_RIGHT_THUMB, isToggle = true, label = "Strafe"))
 
         // Right cluster, outer column (x 0.664): Prev Weap (L1), Attack (RTrig), Defend (LTrig), Next Weap (R1).
         layout.nodes.add(ControlNode("btn_defend", ControlType.BUTTON, 0.664f, 0.648f, buttonCode = AXIS_LTRIGGER, isAxisTrigger = true, label = "Defend"))
 
         layout.nodes.add(defaultAttackNode())
 
-        // Inner column (x 0.607): ShieldBash (Y) above Dodge (L3); Prev and Next Weap sit in the outer column.
-        layout.nodes.add(ControlNode("btn_dodge", ControlType.BUTTON, 0.607f, 0.648f, buttonCode = GP_BTN_LEFT_THUMB, label = "Dodge"))
-        layout.nodes.add(ControlNode("btn_shieldbash", ControlType.BUTTON, 0.607f, 0.431f, buttonCode = GP_BTN_Y, label = "Bash"))
+        // Top row: Bash (Y) right beside Prev Weap, then Dodge (L3) a gap further on.
+        layout.nodes.add(ControlNode("btn_shieldbash", ControlType.BUTTON, 0.664f + 0.0575f, 0.312f, buttonCode = GP_BTN_Y, label = "Bash"))
+        layout.nodes.add(ControlNode("btn_dodge", ControlType.BUTTON, 0.664f + 0.0575f * 2.5f, 0.312f, buttonCode = GP_BTN_LEFT_THUMB, label = "Dodge"))
         layout.nodes.add(ControlNode("btn_prevweap", ControlType.BUTTON, 0.664f, 0.312f, buttonCode = GP_BTN_LEFT_BUMPER, label = "↑"))
         layout.nodes.add(ControlNode("btn_nextweap", ControlType.BUTTON, 0.664f, 0.768f, buttonCode = GP_BTN_RIGHT_BUMPER, label = "↓"))
 
-        // Bottom row, 1-7: one even pitch, with the attacks (1-3) and the items (4-7) set apart by a wider gap.
+        // Attacks 1-3: a column right of the left stick, centred on the screen's height.
+        layout.nodes.add(ControlNode("btn_ab1", ControlType.BUTTON, ATTACKS_X, 0.39f, buttonCode = GP_BTN_A, label = "1"))
+        layout.nodes.add(ControlNode("btn_ab2", ControlType.BUTTON, ATTACKS_X, 0.50f, buttonCode = GP_BTN_B, label = "2"))
+        layout.nodes.add(ControlNode("btn_ab3", ControlType.BUTTON, ATTACKS_X, 0.61f, buttonCode = GP_BTN_X, label = "3"))
+
+        // Items 4-7: the bottom row, one even pitch.
         val pitch = 0.0575f
-        val startX = 0.2942f
         val bottomY = 0.9f
         val itemsX = 0.6692f - pitch * 3f
-
-        layout.nodes.add(ControlNode("btn_ab1", ControlType.BUTTON, startX, bottomY, buttonCode = GP_BTN_A, label = "1"))
-        layout.nodes.add(ControlNode("btn_ab2", ControlType.BUTTON, startX + pitch, bottomY, buttonCode = GP_BTN_B, label = "2"))
-        layout.nodes.add(ControlNode("btn_ab3", ControlType.BUTTON, startX + pitch * 2, bottomY, buttonCode = GP_BTN_X, label = "3"))
 
         layout.nodes.add(ControlNode("btn_item1", ControlType.BUTTON, itemsX, bottomY, buttonCode = GP_BTN_DPAD_UP, label = "4"))
         layout.nodes.add(ControlNode("btn_item2", ControlType.BUTTON, itemsX + pitch, bottomY, buttonCode = GP_BTN_DPAD_RIGHT, label = "5"))

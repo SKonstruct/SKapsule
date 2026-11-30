@@ -245,7 +245,7 @@ overwrite whatever you change here when it closes, so exit the game first.
 In game, a row of buttons sits top-left: **ESC, Settings, Show Controls, Keyboard**. The combat buttons show only in a
 level (outside one, only ESC and the joysticks do). The eye turns **Show Controls** on and off; ESC and the keyboard
 button stay either way, so a menu can always be left. All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the left stick
-never turns the player; only the right stick does.
+never turns the player; only the right stick (or a tap on the screen) does.
 
 ## News card
 

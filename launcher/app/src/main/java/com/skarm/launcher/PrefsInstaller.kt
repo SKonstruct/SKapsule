@@ -15,6 +15,7 @@ import java.io.File
  *  - anonymous_logon=false: don't auto-enter Guest Mode, so the player can log in
  *    with a web account from the install instead of sitting through the Guest intro,
  *    logging out, then logging back in.
+ *  - auto_target=false: the game starts with Auto Target on; here it starts off.
  * We only seed when the node's prefs.xml doesn't exist yet, so a returning player's
  * own choices are never overwritten.
  */
@@ -29,6 +30,7 @@ object PrefsInstaller {
         <!DOCTYPE map SYSTEM "http://java.sun.com/dtd/preferences.dtd">
         <map MAP_XML_VERSION="1.0">
           <entry key="anonymous_logon" value="false"/>
+          <entry key="auto_target" value="false"/>
           <entry key="compatibility_mode" value="true"/>
           <entry key="cull_transients_prod" value="true"/>
           <entry key="interface_gain" value="1.0"/>
@@ -51,7 +53,7 @@ object PrefsInstaller {
             Log.i(
                 TAG,
                 "Seeded default projectx prefs (compatibility_mode, render_quality=LOW, " +
-                    "cull_transients_prod, interface_gain=1.0, anonymous_logon=false)",
+                    "cull_transients_prod, interface_gain=1.0, anonymous_logon=false, auto_target=false)",
             )
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to seed default projectx prefs", t)

@@ -314,7 +314,7 @@
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/news_card"
             android:layout_width="0dp"
-            android:layout_height="112dp"
+            android:layout_height="129dp"
             android:layout_marginTop="24dp"
             android:visibility="gone"
             android:foreground="?attr/selectableItemBackground"

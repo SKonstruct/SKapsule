@@ -61,36 +61,93 @@ object HudPalette {
 }
 
 /**
- * The game's Strafe input (R3), held by the Strafe button's latch and, while "Auto rotate player" is off, for as long
- * as the controls are on: with Strafe held the game never turns the player towards the left stick, so only the right
- * stick turns them. One owner for the button, so neither can release what the other still holds.
+ * The game's Strafe input (R3). Held, the game keeps the player facing where they are: the left stick then moves
+ * them without turning them. So it is held by the Strafe button's latch, and for the left stick alone:
+ *  - while "Auto rotate player" is off and the left stick moves the player, unless the right stick or a screen tap is
+ *    aiming (they must be able to turn the player, and the right stick wins over the left stick's facing);
+ *  - while a screen tap has had a moment to turn the player and the left stick is still moving them, so the stick
+ *    cannot turn them away from what the tap aimed at.
+ * One owner for the button, so none of these can release what another still holds.
  */
 internal object StrafeInput {
     private val handler = Handler(Looper.getMainLooper())
     private var latched = false
-    private var facingLocked = false
+    private var autoRotateOff = false
+    private var leftActive = false
+    private var rightActive = false
+    private var tapDown = false
+    private var tapSettled = false
+    private var pushed = false
 
-    private val holding: Boolean get() = latched || facingLocked
+    private val holding: Boolean
+        get() = strafeHeld(latched, autoRotateOff, leftActive, rightActive, tapDown, tapSettled)
 
-    private fun push() = NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, holding)
+    private val settleTap = Runnable {
+        tapSettled = true
+        push()
+    }
+    private val releaseTap = Runnable {
+        tapDown = false
+        tapSettled = false
+        push()
+    }
+    private val repush = Runnable { push(force = true) }
+
+    private fun push(force: Boolean = false) {
+        val now = holding
+        if (!force && now == pushed) return
+        pushed = now
+        NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, now)
+    }
 
     fun setLatched(on: Boolean) {
         latched = on
         push()
     }
 
-    fun setFacingLocked(on: Boolean) {
-        if (facingLocked == on) return
-        facingLocked = on
+    /** "Auto rotate player" is off on the left stick (and the controls are on). */
+    fun setAutoRotateOff(on: Boolean) {
+        autoRotateOff = on
         push()
+    }
+
+    fun setLeftActive(on: Boolean) {
+        leftActive = on
+        push()
+    }
+
+    fun setRightActive(on: Boolean) {
+        rightActive = on
+        push()
+    }
+
+    /**
+     * A finger on the game screen (a tap or drag that hit no control). Strafe stays off for the first moment, so the
+     * tap can turn the player, and is held after it while the left stick moves them.
+     */
+    fun setTapping(on: Boolean) {
+        handler.removeCallbacks(releaseTap)
+        if (on) {
+            handler.removeCallbacks(settleTap)
+            tapDown = true
+            tapSettled = false
+            push()
+            handler.postDelayed(settleTap, TAP_SETTLE_MS)
+        } else {
+            handler.postDelayed(releaseTap, TAP_LINGER_MS)
+        }
     }
 
     /** A rebuilt layout starts with the Strafe button off, so the held state must start off too. */
     fun reset() {
         handler.removeCallbacksAndMessages(null)
         latched = false
-        facingLocked = false
-        push()
+        autoRotateOff = false
+        leftActive = false
+        rightActive = false
+        tapDown = false
+        tapSettled = false
+        push(force = true)
     }
 
     /**
@@ -99,13 +156,25 @@ internal object StrafeInput {
      */
     fun reassert() {
         if (!holding) return
-        handler.removeCallbacksAndMessages(null)
+        handler.removeCallbacks(repush)
         NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, false)
-        handler.postDelayed({ push() }, REASSERT_GAP_MS)
+        handler.postDelayed(repush, REASSERT_GAP_MS)
     }
 
     private const val REASSERT_GAP_MS = 60L
+    private const val TAP_SETTLE_MS = 120L
+    private const val TAP_LINGER_MS = 250L
 }
+
+/** Whether Strafe is held (see [StrafeInput]): the latch, or the left stick alone moving the player. */
+internal fun strafeHeld(
+    latched: Boolean,
+    autoRotateOff: Boolean,
+    leftActive: Boolean,
+    rightActive: Boolean,
+    tapDown: Boolean,
+    tapSettled: Boolean,
+): Boolean = latched || (leftActive && !rightActive && ((autoRotateOff && !tapDown) || tapSettled))
 
 /** How visible an idle stick's resting spot is (0..255). */
 private const val GHOST_ALPHA = 0x30
@@ -196,11 +265,16 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         if (node.type == ControlType.JOYSTICK_RIGHT) {
             // Keep the last reported direction for 200ms, then zero it out
             releaseAimTask?.let { removeCallbacks(it) }
-            val task = Runnable { reportAxis(0f, 0f) }
+            // Strafe stays off until the aim hold ends, so the attack keeps the direction it was aimed in.
+            val task = Runnable {
+                reportAxis(0f, 0f)
+                StrafeInput.setRightActive(false)
+            }
             releaseAimTask = task
             postDelayed(task, 200)
         } else {
             reportAxis(0f, 0f)
+            StrafeInput.setLeftActive(false)
         }
         invalidate()
     }
@@ -244,6 +318,12 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                         pointerId = event.getPointerId(pointerIndex)
 
                         releaseAimTask?.let { removeCallbacks(it) }
+
+                        if (node.type == ControlType.JOYSTICK_LEFT) {
+                            StrafeInput.setLeftActive(true)
+                        } else {
+                            StrafeInput.setRightActive(true)
+                        }
 
                         if (node.type == ControlType.JOYSTICK_RIGHT) {
                             // Charge starts on the first press: hold the right trigger
