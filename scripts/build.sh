@@ -68,7 +68,6 @@ export FRENCHPRESS_JAVA_HOME="$JAVA_HOME"
 JAVA8_HOME="${SK_JAVA8_HOME:-$(find_jdk 1.8 1.8 || true)}"
 export JAVA8_HOME
 
-# --- native components ---------------------------------------------------------------------
 
 # submodule | main output | script. A component is built when its output is missing or --natives is given.
 # frenchpress is a few seconds of Maven, so it is always rebuilt: the submodule changes often.
@@ -100,7 +99,6 @@ echo "=== frenchpress ==="
 echo "=== staging launcher assets ==="
 ./scripts/stage-launcher-assets.sh
 
-# --- APK ------------------------------------------------------------------------------------
 
 cd launcher
 

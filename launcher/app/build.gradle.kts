@@ -5,10 +5,8 @@ plugins {
     id("com.android.application")
 }
 
-// Release signing secrets, resolved from a gitignored launcher/keystore.properties
-// first, then environment variables (CI-friendly). If none are supplied the release
-// signingConfig is left unset and `assembleRelease` produces an unsigned APK — so the
-// project still builds for anyone without the key. See keystore.properties.template.
+// Release signing: gitignored launcher/keystore.properties, then environment variables (CI). With neither, `assembleRelease` is
+// unsigned so the project still builds without the key (keystore.properties.template).
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -23,11 +21,8 @@ val ksKeyPass = signingSecret("keyPassword", "SK_KEY_PASSWORD")
 val hasReleaseSigning = ksStoreFile != null && ksStorePass != null &&
     ksKeyAlias != null && ksKeyPass != null
 
-// versionName derives from the latest reachable git tag (v1.4.0 -> "1.4.0") so it can't
-// drift from releases the way the old hard-coded string did. Override with SK_VERSION_NAME
-// for CI / shallow clones with no tags; with neither it is 0.0.1, which no release ever is, so
-// it never needs updating for a release.
-// NOTE: reads the latest tag, so tag BEFORE building or the APK reports the prior version.
+// versionName is the latest reachable git tag (v1.4.0 -> "1.4.0"), so it cannot drift from releases. SK_VERSION_NAME overrides it
+// (CI, shallow clones); with neither it is 0.0.1, which no release is. Tag BEFORE building or the APK reports the prior version.
 val skVersionName: String = System.getenv("SK_VERSION_NAME")
     ?: runCatching {
         val exec = providers.exec {
@@ -42,12 +37,8 @@ val skVersionName: String = System.getenv("SK_VERSION_NAME")
     }.getOrNull()?.takeIf { it.isNotEmpty() }
     ?: "0.0.1"
 
-// versionCode must only ever go up, or Android refuses the update with
-// INSTALL_FAILED_VERSION_DOWNGRADE. It is derived from the version, MAJOR*10000 + MINOR*100 +
-// PATCH (X.Y.Z -> X*10000 + Y*100 + Z), so it cannot depend on a CI counter. It used to be github.run_number,
-// which restarts at 1 for every new workflow file: the first run of the Release workflow gave
-// 2.4.0 a versionCode of 1, below 2.3.0's 44, and no existing install could update to it.
-// SK_VERSION_CODE still overrides it for one-off builds. Falls back to 1 without a x.y.z name.
+// versionCode must only rise (else INSTALL_FAILED_VERSION_DOWNGRADE): MAJOR*10000 + MINOR*100 + PATCH, independent of any CI counter
+// (a github.run_number restarts per workflow file and gave 2.4.0 a code below 2.3.0's). SK_VERSION_CODE overrides it; 1 without an x.y.z name.
 val skVersionCode: Int = System.getenv("SK_VERSION_CODE")?.toIntOrNull()
     ?: Regex("""^(\d+)\.(\d+)\.(\d+)""").find(skVersionName)?.destructured
         ?.let { (major, minor, patch) -> major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt() }
@@ -56,10 +47,8 @@ val skVersionCode: Int = System.getenv("SK_VERSION_CODE")?.toIntOrNull()
 android {
     namespace = "com.skarm.launcher"
     compileSdk = 37
-    // Unified toolchain for app cmake + the submodule build scripts (gl4es/openal/
-    // lwjgl). openal-soft's C++20 ranges need Clang 19+; NDK 27's Clang 18 miscompiles
-    // them. Also gives 16 KB-aligned .so by default (forward-compat with 16 KB-page
-    // Android 15+ devices). Keep in sync with NDK_VERSION in .github/workflows/build-apk.yml.
+    // One toolchain for the app's cmake and the submodule scripts. openal-soft's C++20 ranges need Clang 19+ (NDK 27's Clang 18
+        // miscompiles them), and it gives 16 KB-aligned .so by default. Keep in sync with NDK_VERSION in .github/workflows/build-apk.yml.
     ndkVersion = "30.0.14904198"
 
     defaultConfig {
@@ -70,7 +59,6 @@ android {
         versionName = skVersionName
 
         ndk {
-            // who even uses 32-bit
             abiFilters += listOf("arm64-v8a")
         }
 
@@ -111,8 +99,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
-        // VectorPathDataTest reads the drawable XML, which Gradle would not otherwise notice
-        // changing, leaving a stale "passed" result after an icon is edited.
+        // VectorPathDataTest reads the drawable XML, which Gradle would not notice changing: a stale "passed" after an icon edit.
         unitTests.all { it.inputs.dir("src/main/res").withPropertyName("res") }
     }
 
@@ -121,8 +108,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Kotlin jvmTarget defaults to compileOptions.targetCompatibility (17) under
-    // AGP built-in Kotlin, so no explicit kotlinOptions block is needed.
+    // jvmTarget follows compileOptions.targetCompatibility (17) under AGP built-in Kotlin: no kotlinOptions block.
 
     buildFeatures {
         viewBinding = true
@@ -135,7 +121,6 @@ android {
         }
     }
 
-    // libgl4es.so is built via pre-requisite script
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")
@@ -148,7 +133,6 @@ android {
         }
     }
 
-    // Don't double compress
     androidResources {
         noCompress += listOf("xz", "tar")
     }
@@ -163,9 +147,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("org.tukaani:xz:1.12")
     implementation("com.google.code.gson:gson:2.15.0")
-    // sentry-android-core, NOT sentry-android: the umbrella artifact pulls
-    // sentry-android-ndk, whose signal handlers would fight the bundled HotSpot
-    // running in this same process.
+    // Not sentry-android: it pulls sentry-android-ndk, whose signal handlers would fight the bundled HotSpot in this process.
     implementation("io.sentry:sentry-android-core:8.66.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")

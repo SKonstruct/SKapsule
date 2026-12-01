@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 
-# prepare-debug.sh
-# Deploys the debug build, launches the app on the emulator,
-# and configures JDWP port-forwarding for debugger attachment.
+# Deploys the debug build, launches it on the emulator and sets up JDWP forwarding for a debugger.
 
 set -euo pipefail
 
-# 1. Resolve Android SDK Tools
 SDK_ROOT="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 ADB="$SDK_ROOT/platform-tools/adb"
 EMULATOR="$SDK_ROOT/emulator/emulator"
@@ -38,14 +35,11 @@ if [[ "${1:-}" == "--start-emulator" ]]; then
     exit 0
 fi
 
-# Printed verbatim on purpose: this exact string is the "begins" pattern the
-# built-in $tsc-watch background problemMatcher (tasks.json) scans for to mark
-# this task as started. It has nothing to do with TypeScript.
+# Printed verbatim: the "begins" pattern of the $tsc-watch background problemMatcher (tasks.json) that marks this task started.
 echo "File change detected. Starting incremental compilation..."
 
 echo "=== Preparing Android Debug Session ==="
 
-# 2. Check Emulator
 if ! "$ADB" devices | grep -q "emulator"; then
     echo "ERROR: No Android emulator is running or connected to adb." >&2
     echo "Please start the emulator first using the 'Start Emulator' launch configuration or task." >&2
@@ -62,18 +56,15 @@ echo "Emulator is booted and ready."
 # debug session, so this ordinary launch can't hang.
 "$ADB" shell am clear-debug-app
 
-# 3. Build & Install APK
 echo "Building and installing debug APK..."
 export JAVA_HOME="$(jenv prefix zulu64-25.0.3 2>/dev/null || jenv prefix 25 2>/dev/null || echo "")"
 cd "$(dirname "$0")/../launcher"
 ./gradlew :app:installDebug
 cd ..
 
-# 4. Launch App in Debug-Wait Mode
 echo "Launching LauncherActivity in debug-wait mode..."
 "$ADB" shell am start -D -n com.skarm.launcher/com.skarm.launcher.LauncherActivity
 
-# 5. Resolve PID and Setup JDWP Forwarding
 echo "Resolving application PID..."
 PID=""
 for i in {1..30}; do
@@ -93,26 +84,17 @@ echo "App PID is: $PID"
 echo "Setting up adb JDWP port forwarding (tcp:5005 -> jdwp:$PID)..."
 "$ADB" forward tcp:5005 jdwp:"$PID"
 
-# Kill any existing background logcat streams (to avoid duplicates)
 pkill -f "adb logcat" || true
 
-# Clear the logcat buffer to start fresh for this session
 "$ADB" logcat -c
 
 echo "=== Android Debug Setup Completed Successfully ==="
 echo "VS Code Java debugger can now attach to localhost:5005."
-# Printed verbatim on purpose: this exact string is the "ends" pattern the
-# $tsc-watch background problemMatcher waits for before letting the debugger
-# attach step proceed.
+# Printed verbatim: the "ends" pattern the $tsc-watch problemMatcher waits for before the debugger attach step.
 echo "Compilation complete. Watching for file changes..."
 sleep 1
 
-# Stream logs for every process of the app (the launcher and :game share one
-# UID). logcat has no --package flag on current platform-tools (confirmed
-# absent on adb 37.0.0 - "Unknown option '*:I'" was actually --package itself
-# being rejected, which then desynced the arg parser); --uid is the
-# version-safe equivalent and, unlike --pid="$PID", also covers :game once it
-# starts.
+# --uid, not --package (rejected on adb 37) or --pid (misses :game): covers the launcher and :game, which share a UID.
 APP_UID=$("$ADB" shell pm list packages -U com.skarm.launcher 2>/dev/null | sed -n 's/.*uid://p' | tr -d '\r\n')
 if [[ -n "$APP_UID" ]]; then
     exec "$ADB" logcat --uid="$APP_UID" '*:I'

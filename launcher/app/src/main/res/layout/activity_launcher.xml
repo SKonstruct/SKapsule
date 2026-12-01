@@ -9,13 +9,11 @@
     android:background="@android:color/black"
     tools:context=".LauncherActivity">
 
-    <!-- Main Content Area -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:padding="32dp">
 
-        <!-- Top Options/Gear Button -->
         <ImageButton
             android:id="@+id/btn_options"
             android:layout_width="48dp"
@@ -56,7 +54,6 @@
             app:layout_constraintBottom_toBottomOf="@id/btn_options"
             app:layout_constraintStart_toStartOf="parent" />
 
-        <!-- Update notification banner -->
         <LinearLayout
             android:id="@+id/update_banner"
             android:layout_width="0dp"
@@ -105,7 +102,6 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Title & Subtitle Container -->
         <LinearLayout
             android:id="@+id/title_container"
             android:layout_width="wrap_content"
@@ -259,7 +255,6 @@
 
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
-        <!-- Launch Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_launch"
             android:layout_width="240dp"
@@ -279,7 +274,6 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
-        <!-- Setup Status Group -->
         <LinearLayout
             android:id="@+id/setupGroup"
             android:layout_width="wrap_content"
@@ -347,7 +341,6 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- Sidebar / Navigation Drawer -->
     <ScrollView
         android:id="@+id/sidebar"
         android:layout_width="280dp"
@@ -365,7 +358,6 @@
             android:padding="20dp"
             android:paddingBottom="0dp">
 
-            <!-- Sidebar Title -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -375,7 +367,6 @@
                 android:textStyle="bold"
                 android:layout_marginBottom="24dp" />
 
-            <!-- Share Logs Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_share_logs"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -390,7 +381,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Modpack Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_download_mods"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -405,7 +395,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Reset Game Files Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_reset_game"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -420,7 +409,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Open Folder Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_open_folder"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -435,7 +423,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Saved web account -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_web_account"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -450,7 +437,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Edit Controls Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_edit_controls"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -480,7 +466,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Check for Updates Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_check_updates"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -495,7 +480,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- GitHub Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_github"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -510,7 +494,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Discord Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_discord"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -525,7 +508,6 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
-            <!-- Language Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_language"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -548,7 +530,6 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="8dp" />
 
-            <!-- Logout Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_logout"
                 style="@style/Widget.Material3.Button.TextButton.Icon"
@@ -571,7 +552,6 @@
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="16dp" />
 
-            <!-- Java heap cap -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -659,7 +639,6 @@
                     android:layout_height="wrap_content" />
             </LinearLayout>
 
-            <!-- Crash Reporting Option -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

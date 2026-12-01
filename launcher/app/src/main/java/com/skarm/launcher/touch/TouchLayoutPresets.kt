@@ -6,15 +6,11 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * The user's saved layouts, by name. The built-in default is not stored here: it is the app's
- * own [TouchControlManager.createDefaultLayout], always available and never deletable.
+ * Saved layouts by name; the built-in default ([TouchControlManager.createDefaultLayout]) is never stored or deleted.
  *
- * Kept apart from the live layout (`touch_controls_prefs`), so Reset Layout and edits never
- * touch a saved preset. The library is opened from the launcher's editor (main process) and from
- * the in-game editor (`:game` process), and SharedPreferences is cached per process, so this is a
- * plain file read fresh on every call and replaced atomically on every write: each process always
- * sees the other's changes. Each entry is stored as the export format and re-validated through
- * [TouchLayoutShare.parse] on every read, so a corrupt entry is skipped, never applied.
+ * Apart from the live layout (`touch_controls_prefs`), so Reset and edits never touch a preset. Opened from both processes and
+  * SharedPreferences is cached per process, so this is a plain file read fresh and replaced atomically. Entries are stored in the
+  * export format and re-validated through [TouchLayoutShare.parse] on every read: a corrupt one is skipped, never applied.
  */
 class TouchLayoutPresets(context: Context) {
     private val file = File(context.applicationContext.filesDir, FILE_NAME)
@@ -41,8 +37,7 @@ class TouchLayoutPresets(context: Context) {
         if (!tmp.renameTo(file)) tmp.delete()
     }
 
-    /** The last preset applied (or saved/imported), for the checkmark in the list. It is a
-     *  marker, not a promise: editing afterwards does not clear it. */
+    /** For the list's checkmark: a marker, not a promise (editing afterwards does not clear it). */
     var active: String?
         get() = read().active
         set(value) = write(State(value, read().presets))
@@ -51,11 +46,7 @@ class TouchLayoutPresets(context: Context) {
 
     fun get(name: String): SharedLayout? = all().firstOrNull { it.name == name }
 
-    /**
-     * Saves [layout] as a new preset and returns the name it got: its own name, or "name (2)"
-     * and so on when that is taken or is the built-in's name. Never overwrites. Null when the
-     * list is full.
-     */
+    /** Returns the name it got ("name (2)" when taken or the built-in's); never overwrites; null when the list is full. */
     fun add(layout: SharedLayout): String? {
         val state = read()
         if (state.presets.size >= MAX_PRESETS) return null
@@ -81,7 +72,6 @@ class TouchLayoutPresets(context: Context) {
         private const val FILE_NAME = "touch_layout_presets.json"
         const val MAX_PRESETS = 32
 
-        /** Reserved: a user preset can't take this name, so the list never shows two. */
         const val BUILT_IN_NAME = "Default"
     }
 }

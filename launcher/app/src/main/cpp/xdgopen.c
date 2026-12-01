@@ -1,24 +1,15 @@
-// xdgopen.c — minimal "xdg-open" replacement for the SK :game process.
-//
-// SK is a desktop game; its News/wiki/forum links call Runtime.exec("xdg-open
-// <url>"). Android has no xdg-open, and a forked app process can't reach the
-// intent system directly (SELinux blocks exec of /system/bin/am from
-// untrusted_app). So this tiny stand-in just relays the URL to GameActivity
-// over an abstract AF_UNIX socket; the Activity, sharing our :game process,
-// fires an ACTION_VIEW intent and the real browser opens.
-//
-// Shipped as libxdgopen.so (see CMakeLists) so it lands in the APK's
-// nativeLibraryDir — the only app dir we may exec from. A PATH symlink named
-// "xdg-open" points here (created in GameActivity). Exit 0 on delivery.
+// Minimal "xdg-open" for the :game process: SK execs `xdg-open <url>`, Android has none, and a forked app process cannot reach the
+// intent system (SELinux blocks exec of /system/bin/am). So this relays the URL over an abstract AF_UNIX socket to GameActivity,
+// which fires ACTION_VIEW. Shipped as libxdgopen.so so it lands in nativeLibraryDir, the only app dir we may exec from; a PATH
+// symlink named "xdg-open" points here (GameActivity). Exit 0 on delivery.
 #include <stddef.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
 
-// Must byte-for-byte match the LocalServerSocket name on the Kotlin side. The
-// leading NUL (sun_path[0]=='\0') selects the abstract namespace, so there is no
-// filesystem entry and the bind/connect is same-uid only.
+// Must match the Kotlin LocalServerSocket name byte for byte. The leading NUL selects the abstract namespace: no filesystem entry,
+// same-uid only.
 #define SOCK_NAME "com.skarm.launcher.xdgopen"
 
 static int write_all(int fd, const char *buf, size_t len) {
@@ -32,7 +23,6 @@ static int write_all(int fd, const char *buf, size_t len) {
 }
 
 int main(int argc, char **argv) {
-    // argv[1] is the URL (Runtime.exec splits "xdg-open <url>" on whitespace).
     if (argc < 2 || argv[1][0] == '\0') return 2;
 
     int fd = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -48,7 +38,6 @@ int main(int argc, char **argv) {
 
     if (connect(fd, (struct sockaddr *)&addr, addrlen) < 0) { close(fd); return 1; }
 
-    // Newline-terminate so the reader can pull one line per request.
     const char *url = argv[1];
     if (write_all(fd, url, strlen(url)) < 0 || write_all(fd, "\n", 1) < 0) {
         close(fd);
