@@ -5,15 +5,9 @@ import android.util.Log
 import java.io.File
 
 /**
- * Stages caciocavallo (cacio-shared + cacio-tta) onto internal storage. These
- * provide a non-X11 AWT toolkit (CTCToolkit/CTCGraphicsEnvironment) so SK's AWT
- * calls — cursors, conversation/menu dialogs, clipboard — work without a display.
- * The jars go on the game JVM's bootclasspath (java.desktop must see the toolkit),
- * and cacio-tta doubles as the -javaagent that preloads them; see the JVM wiring
- * in sklauncher.c.
- *
- * Built from the caciocavallo17 submodule via scripts/build-cacio.sh. Re-staged
- * whenever the APK changed since (like sk-bootstrap.jar), so a rebuilt jar propagates.
+ * Stages caciocavallo (cacio-shared + cacio-tta), a non-X11 AWT toolkit so cursors, dialogs and clipboard work without a
+ * display. The jars go on the JVM's bootclasspath and cacio-tta is also the -javaagent (see sklauncher.c). Built by
+ * scripts/build-cacio.sh; re-staged whenever the APK changed.
  */
 object CacioInstaller {
 

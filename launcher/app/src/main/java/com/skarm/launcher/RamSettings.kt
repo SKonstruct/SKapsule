@@ -4,12 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 
 /**
- * The Java heap cap, shared by the launcher's setting UI and the JVM launch.
- *
- * SK's live set peaks around 300MB, so the JVM's own ergonomics (a fraction of total
- * device RAM) commit far more than it ever needs. KnightLauncher ships a fixed 512M for
- * this game; the default here is 1024M, headroom above that. Only the cap: the heap starts
- * at 128M and grows as the game needs it, so the footprint is not inflated.
+ * SK's live set peaks near 300MB, so the JVM's own ergonomics over-commit. KnightLauncher ships 512M; the default here is
+ * 1024M. Only the cap: the heap starts at 128M and grows.
  */
 object RamSettings {
     const val KEY = "max_ram_mb"

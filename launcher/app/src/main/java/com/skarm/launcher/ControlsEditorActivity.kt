@@ -11,17 +11,9 @@ import com.skarm.launcher.databinding.ActivityControlsEditorBinding
 import com.skarm.launcher.touch.TouchControlOverlay
 
 /**
- * The touch-control editor, without a game behind it.
- *
- * Hosts the same [com.skarm.launcher.touch.TouchControlOverlay] the game uses, in edit
- * mode, over a plain backdrop — so controls can be arranged from the launcher instead of
- * booting the JVM and logging in first. In edit mode the overlay reports no input and
- * touches neither GL nor the JVM, so there is nothing to stand in for.
- *
- * Landscape, because the layout is stored as percentages of the landscape game surface;
- * arranging it in portrait would put everything somewhere else in play. Full-screen with
- * no insets, matching how the game hosts the overlay (there the "avoid screen edges"
- * margin applies to the surface only, not to the controls).
+ * The same overlay the game uses, in edit mode over a plain backdrop, so controls can be arranged without booting the
+ * JVM. Landscape, because layouts are percentages of the landscape surface; full-screen without insets, as the game
+ * hosts it ("avoid screen edges" applies to its surface only).
  */
 class ControlsEditorActivity : AppCompatActivity() {
 
@@ -35,8 +27,7 @@ class ControlsEditorActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableImmersiveMode()
 
-        // After layout: the overlay positions its controls from its own measured
-        // bounds, so entering edit mode earlier would arrange them against zero.
+        // After layout: the overlay positions controls from its measured bounds, so earlier would arrange them against zero.
         val overlay = binding.touchOverlay
         val openSettings = intent.getBooleanExtra(EXTRA_SETTINGS_PAGE, false)
         overlay.doOnLayout {
@@ -44,8 +35,7 @@ class ControlsEditorActivity : AppCompatActivity() {
             if (openSettings) overlay.showPage(TouchControlOverlay.EditorPage.SETTINGS)
         }
 
-        // Presets and export/import. Created here, not lazily: the file pickers register with
-        // this Activity's result registry, which only accepts registrations before STARTED.
+        // Created here, not lazily: file pickers register with this Activity's result registry before STARTED.
         val layoutLibrary = LayoutLibraryController(this, overlay)
         overlay.layoutLibraryRequestListener = { layoutLibrary.show() }
 
@@ -58,18 +48,14 @@ class ControlsEditorActivity : AppCompatActivity() {
         )
     }
 
-    /**
-     * Leaving edit mode is what writes the layout to disk, so it has to happen before the
-     * activity goes away — and exactly once, however the user chose to leave.
-     */
+    /** Leaving edit mode writes the layout, so it must happen once before the activity goes, however the user leaves. */
     private fun finishEditing() {
         if (binding.touchOverlay.isEditing) binding.touchOverlay.toggleEditMode()
         finish()
     }
 
     override fun onPause() {
-        // Save on the way out for the paths that never reach finishEditing (recents, a
-        // call, Home) -- leaving edit mode is what writes the layout.
+        // Save on the way out for paths that skip finishEditing (recents, a call, Home).
         if (!isFinishing && binding.touchOverlay.isEditing) {
             binding.touchOverlay.toggleEditMode()
         }
@@ -78,8 +64,7 @@ class ControlsEditorActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // ...and back in, or the editor returns from the background as an inert play-mode
-        // overlay: nothing draggable, and Done with nothing left to save.
+        // ...and back in, or the editor returns as an inert play-mode overlay.
         val overlay = binding.touchOverlay
         if (!overlay.isEditing) {
             overlay.doOnLayout { if (!overlay.isEditing) overlay.toggleEditMode() }

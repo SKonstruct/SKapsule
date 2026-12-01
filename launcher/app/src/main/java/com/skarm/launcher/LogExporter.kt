@@ -19,17 +19,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * App-scoped diagnostic logging with no ADB/USB required.
- *
- * Android only lets an app read its *own* UID's logcat output (since API 16),
- * which is exactly what we want: [capture] runs `logcat -d` from inside the app
- * and gets every line the launcher, the :game JVM, and SK itself emitted —
- * including the JVM's stdout/stderr, which sklauncher.c funnels into logcat
- * under the sk-stdout / sk-stderr tags. The dump is written to a file and handed
- * to the system share sheet ([share]) so a remote user can send it to us.
- *
- * Files live in cacheDir/logs, which is per-app (shared by both processes) and
- * served to the share target by the FileProvider declared in the manifest.
+ * An app can read its own UID's logcat (since API 16): [capture] runs `logcat -d` and gets the launcher, the :game JVM and
+ * SK, including stdout/stderr that sklauncher.c funnels in as sk-stdout/sk-stderr. The dump is shared via [share].
  */
 object LogExporter {
 
@@ -42,22 +33,16 @@ object LogExporter {
 
     private val authority = { ctx: Context -> "${ctx.packageName}.fileprovider" }
 
-    /** Directory holding captured dumps; created on demand. */
     private fun logDir(context: Context): File =
         File(context.cacheDir, LOG_SUBDIR).apply { mkdirs() }
 
     private fun timestamp(): String =
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
-    /**
-     * Dumps this app's logcat to a freshly-named file under cacheDir/logs and
-     * returns it, or null if the dump produced nothing / failed. [prefix]
-     * distinguishes manual exports from auto-saved crashes.
-     */
+    /** [prefix] distinguishes manual exports from auto-saved crashes. */
     fun capture(context: Context, prefix: String = MANUAL_PREFIX): File? = try {
         val out = File(logDir(context), "$prefix-${timestamp()}.txt")
-        // -d: dump the buffer and exit (don't stream). -v threadtime: timestamp +
-        // pid/tid per line. Reads only our UID's lines — no permission needed.
+        // -d dumps and exits; -v threadtime adds timestamp and pid/tid. Our own UID only: no permission needed.
         val process = ProcessBuilder("logcat", "-d", "-v", "threadtime")
             .redirectErrorStream(true)
             .start()
@@ -65,7 +50,6 @@ object LogExporter {
         process.waitFor()
         runCatching { appendDiagnostics(context, out) }
             .onFailure { Log.w(TAG, "could not append diagnostics", it) }
-        // Last, so the diagnostics are covered too.
         runCatching {
             out.writeText(LogScrubber.scrub(out.readText(), listOf(context.applicationInfo.dataDir, "/data/data/${context.packageName}")))
         }.onFailure { Log.w(TAG, "could not scrub the log", it) }
@@ -81,12 +65,9 @@ object LogExporter {
         null
     }
 
-    // --- persisted diagnostics (written by the :game process; logcat rotates in minutes) ---
 
-    /** files/diag: game stdout/stderr and JVM exit lines, hs_err reports, GC and memory logs. */
     fun diagDir(context: Context): File = File(context.filesDir, "diag").apply { mkdirs() }
 
-    /** Appends one process-memory line to diag/mem.log; the file is reset when it grows past 256 KB. */
     fun logMemory(context: Context, event: String = "") {
         runCatching {
             val status = File("/proc/self/status").readLines()
@@ -94,8 +75,7 @@ object LogExporter {
                 ?.substringAfter(':')?.trim() ?: "?"
             val mi = ActivityManager.MemoryInfo()
             context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(mi)
-            // PSS split by owner (KB): tells a Java-heap problem from a native one, and a native
-            // heap (malloc) leak from a graphics (GL driver / textures) one. smaps is read once.
+            // PSS by owner (KB) tells a Java-heap problem from a native (malloc) or graphics (GL driver, textures) one.
             val stats = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }.memoryStats
             fun pss(key: String) = stats[key] ?: "?"
             val split = "java=${pss("summary.java-heap")} native=${pss("summary.native-heap")} " +
@@ -117,7 +97,6 @@ object LogExporter {
         ByteArray((f.length() - start).toInt()).also { f.readFully(it) }.toString(Charsets.UTF_8)
     }
 
-    /** Adds what logcat no longer has, so one shared file is enough for a bug report. */
     private fun appendDiagnostics(context: Context, out: File) {
         out.appendText("\n\n===== device & input =====\n")
         runCatching { out.appendText(deviceSummary(context)) }
@@ -145,7 +124,6 @@ object LogExporter {
             add("gc.log.0" to 64L)
             add("gc.log.1" to 64L)
             add("mem.log" to 32L)
-            // Every crash writes a new file; keep the newest few so they cannot pile up.
             val reports = dir.listFiles { f -> f.name.startsWith("hs_err_pid") }
                 ?.sortedByDescending { it.lastModified() }.orEmpty()
             reports.drop(3).forEach { it.delete() }
@@ -159,11 +137,7 @@ object LogExporter {
         }
     }
 
-    /**
-     * The settings and hardware that decide whether input reaches the game: bug reports of "the
-     * character will not move" cannot otherwise be told apart (controls off, hidden, a pad or
-     * keyboard attached, an odd display).
-     */
+    /** What decides whether input reaches the game, else "the character will not move" reports cannot be told apart. */
     private fun deviceSummary(context: Context): String = buildString {
         val prefs = context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE)
         val metrics = context.resources.displayMetrics
@@ -204,7 +178,6 @@ object LogExporter {
         else -> "UNKNOWN($reason)"
     }
 
-    /** Fires the system share sheet for a captured [file]. */
     fun share(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context, authority(context), file)
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -219,9 +192,7 @@ object LogExporter {
         )
     }
 
-    /** Capture + share in one step, toasting if there's nothing to send. */
     fun captureAndShare(context: Context) {
-        // logcat plus about a megabyte of files: not for the main thread.
         Thread({
             val file = capture(context)
             Handler(Looper.getMainLooper()).post {
@@ -234,14 +205,8 @@ object LogExporter {
         }, "log-export").start()
     }
 
-    // --- launch-attempt marker (cross-process via a file in filesDir) ---
 
-    /**
-     * Records that a JVM launch was attempted, so the launcher knows there's
-     * something worth sharing. Written by the :game process; read by the
-     * launcher process — a marker file is the reliable cross-process channel
-     * (multi-process SharedPreferences is deprecated/unreliable).
-     */
+    /** A marker file is the reliable cross-process channel (multi-process SharedPreferences is unreliable). */
     fun markLaunchAttempted(context: Context) {
         runCatching { File(context.filesDir, LAUNCH_MARKER).createNewFile() }
     }
@@ -249,20 +214,14 @@ object LogExporter {
     fun wasLaunchAttempted(context: Context): Boolean =
         File(context.filesDir, LAUNCH_MARKER).exists()
 
-    // --- crash dumps (auto-saved by SkApplication's crash handler) ---
 
-    /** Captures a dump tagged as a crash; used by the uncaught-exception handler. */
     fun captureCrash(context: Context): File? = capture(context, CRASH_PREFIX)
 
-    /** Newest auto-saved crash dump, if any, for the launcher to offer on next start. */
     fun latestCrash(context: Context): File? =
         logDir(context).listFiles { f -> f.name.startsWith("$CRASH_PREFIX-") }
             ?.maxByOrNull { it.lastModified() }
 
-    /**
-     * The newest crash dump the player has not been asked about yet. Without this the dialog came
-     * back on every cold start until eight newer logs pushed the dump out.
-     */
+    /** Else the dialog came back on every cold start until eight newer logs pushed the dump out. */
     fun unseenCrash(context: Context): File? = latestCrash(context)?.takeIf {
         it.lastModified() > context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE)
             .getLong("crash_seen", 0L)
@@ -273,7 +232,6 @@ object LogExporter {
             .putLong("crash_seen", crash.lastModified()).apply()
     }
 
-    /** Keep only the most recent [KEEP_FILES] dumps to bound cache growth. */
     private fun prune(context: Context) {
         logDir(context).listFiles()
             ?.sortedByDescending { it.lastModified() }

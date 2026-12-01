@@ -11,12 +11,9 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /**
- * Points the stock client at a server by rewriting the connection keys in the
- * `deployment.properties` inside `code/config.jar`, the same keys KnightLauncher writes.
- *
- * Every launch writes the full set (Official's values when no server is selected), so a
- * previous server's settings never linger and a game update that restores the jar is healed.
- * Only that one entry changes, so class and locale mods merged into the jar are untouched.
+ * Rewrites the connection keys of `deployment.properties` in `code/config.jar`, as KnightLauncher does. Every launch
+ * writes the full set (Official's when none is selected), so old settings never linger and a game update restoring the jar
+ * is healed; only that entry changes, so class and locale mods stay.
  */
 object ServerConnection {
     private const val TAG = "ServerConnection"
@@ -34,7 +31,6 @@ object ServerConnection {
             "67c7bc99b97682bff488038b28e24f4b5eea77ed966caede52f2c1ecf2b403110a9765daa81ddf718129a040823b" +
             "ead3a0bdca70ef6d08f483757a6d3b6e01fbbcb32006b7872bcd#10001"
 
-    /** The connection keys for [server], or for Official when null; blank fields fall back to Official's. */
     internal fun desired(server: ServerStore.Server?): Map<String, String> {
         val port = (server?.port ?: OFFICIAL_PORT).toString()
         return linkedMapOf(
@@ -52,16 +48,14 @@ object ServerConnection {
 
     private const val MANIFEST_URL = "https://gamemedia2.spiralknights.com/spiral/latest/getdown.txt"
 
-    /** The `version = ` line of a getdown manifest, or null. */
     internal fun manifestVersion(text: String?): String? =
         text?.lineSequence()?.map { it.trim() }
             ?.firstOrNull { it.startsWith("version") && it.removePrefix("version").trimStart().startsWith("=") }
             ?.substringAfter("=")?.trim()?.ifEmpty { null }
 
     /**
-     * Whether Official has a newer game than the installed one. The game's updater would then replace
-     * config.jar after we edit it, and the game would silently connect to Official. An unreachable
-     * or unreadable manifest counts as no update, so an offline private server still launches.
+     * The game's updater would replace config.jar after our edit and the game would silently connect to Official. An
+     * unreachable or unreadable manifest counts as no update, so an offline private server still launches.
      */
     fun updatePending(gameHome: File): Boolean {
         val local = manifestVersion(File(gameHome, "getdown.txt").takeIf { it.isFile }?.readText())
@@ -93,12 +87,7 @@ object ServerConnection {
         return out.toString(Charsets.UTF_8.name())
     }
 
-    /**
-     * Writes [server]'s settings (Official's when null) into the game's config.jar.
-     *
-     * @return false when the game isn't installed yet, so there is no config.jar to point.
-     * @throws IOException if the jar can't be read or replaced; the original is left as it was.
-     */
+    /** False when the game is not installed yet; on IOException the original is left as it was. */
     fun apply(gameHome: File, server: ServerStore.Server?): Boolean {
         val jar = File(gameHome, "code/config.jar")
         if (!jar.isFile) return false

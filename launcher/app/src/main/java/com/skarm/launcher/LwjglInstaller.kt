@@ -7,9 +7,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
-/**
- * Stages LWJGL 3.4.1 (AngelAuraMC Android build) onto internal storage.
- */
+/** Stages LWJGL 3.4.1 (AngelAuraMC Android build) onto internal storage. */
 object LwjglInstaller {
 
     private const val TAG = "LwjglInstaller"
@@ -29,32 +27,22 @@ object LwjglInstaller {
         return stamp.readText().trim() == stampValue(context)
     }
 
-    /** Forgets the install, so the launcher unpacks LWJGL again the next time it starts. */
     fun invalidate(context: Context) {
         File(homeDir(context), STAMP_NAME).delete()
     }
 
     private fun stampValue(context: Context): String = "$VERSION+${appStamp(context)}"
 
-    /**
-     * The installed app's own version, folded into the stamp below.
-     *
-     * The component version alone is not enough: shipping a rebuilt runtime under an
-     * unchanged version string would leave the previous unpack in place, so the game
-     * keeps running last release's files. Any app update changes this.
-     */
+    /** Folded into the stamp: a rebuilt runtime under an unchanged version string would otherwise keep last release's files. */
     private fun appStamp(context: Context): String = try {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        // PackageInfoCompat, not longVersionCode: that getter is API 28 and this module
-        // ships to API 26, where the miss is a NoSuchMethodError -- an Error, which the
-        // catch below would not stop.
+        // PackageInfoCompat: longVersionCode is API 28 and this ships to 26, where the miss is a NoSuchMethodError no catch stops.
         "${info.versionName}-${PackageInfoCompat.getLongVersionCode(info)}"
     } catch (e: Exception) {
         "unknown"
     }
 
 
-    /** Returns a JVM-style classpath of all staged jars, colon-separated. */
     fun classpath(context: Context): String =
         jarsDir(context).listFiles { f -> f.isFile && f.name.endsWith(".jar") }
             ?.sortedBy { it.name }

@@ -1,10 +1,6 @@
 package com.skarm.launcher
 
-/**
- * Removes what a log is known to carry that must not leave the device: Steam and getdown
- * credentials, tokens and cookies, email addresses, SteamID64s and the app's private paths.
- * Applied to the log a player shares and to everything sent to Sentry.
- */
+/** Credentials, tokens, cookies, emails, SteamID64s and private paths; applied to shared logs and everything sent to Sentry. */
 object LogScrubber {
     private const val SECRET_KEYS =
         "FRENCHPRESS_STEAM_USER|FRENCHPRESS_STEAM_PASS|SK_WEB_USER|SK_WEB_PASS|pass(?:word|wd)?|(?:refresh_?|access_?)?token|" +

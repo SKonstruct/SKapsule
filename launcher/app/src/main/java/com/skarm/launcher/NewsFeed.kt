@@ -13,22 +13,16 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 
 /**
- * The in-game announcement shown on the home screen, from KnightLauncher's
- * "Flamingo" service — the same feed the desktop launcher renders, maintained by
- * its author, so both launchers show the same thing at the same time.
- *
- * The service speaks plain HTTP on port 6060 (it has no TLS listener), so the
- * payload is untrusted in the strong sense: an attacker on the path can rewrite
- * it. Everything it hands us is therefore treated as hostile — the image and the
- * link are dropped unless they are HTTPS, and the download is size-capped.
+ * The home-screen announcement from KnightLauncher's "Flamingo" feed (the desktop launcher's, so both show the same
+ * thing). The service is plain HTTP on port 6060, so everything it hands us is hostile: image and link are dropped unless
+ * HTTPS, and the download is size-capped.
  */
 object NewsFeed {
 
     private const val TAG = "NewsFeed"
 
-    // machineId is a constant, not a device id: Flamingo uses it to bind beta
-    // codes, which we never redeem, so there is nothing to gain by identifying
-    // this install and a tracking vector in doing so.
+    // machineId is constant, not a device id: Flamingo binds beta codes to it, which we never redeem, so identifying the
+    // install would only be a tracking vector.
     private const val URL_STRING =
         "http://flamingo.knightlauncher.com:6060/server-list/?machineId=skapsule-android"
 
@@ -39,13 +33,11 @@ object NewsFeed {
 
     private const val MAX_IMAGE_BYTES = 1024 * 1024
 
-    /** How long each event stays on the card before the next one, as in KnightLauncher. */
     const val ROTATE_INTERVAL_MS = 8_000L
 
-    // An event running out within this long gets the warning chip (Event.isEndingSoon upstream).
     private val ENDING_SOON_MS = TimeUnit.DAYS.toMillis(2)
 
-    /** One entry in the card's rotation. [imageUrl] and [link] are null when absent or not HTTPS. */
+    /** [imageUrl] and [link] are null when absent or not HTTPS. */
     data class Event(
         val title: String,
         val body: String,
@@ -58,7 +50,6 @@ object NewsFeed {
             endsAt != 0L && startsAt <= now && now < endsAt && endsAt - now < ENDING_SOON_MS
     }
 
-    /** The events to rotate through, in feed order; empty when there is nothing to show. */
     suspend fun fetch(context: Context): List<Event> = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val cached = prefs.getString(KEY_CACHE, null)
@@ -97,15 +88,9 @@ object NewsFeed {
     }
 
     /**
-     * Mirrors KnightLauncher 2.8's `LauncherEventHandler.updateBanner`: the Official
-     * server's `events`, minus any that have already ended (upcoming ones stay), and
-     * `defaultEvent*` only when nothing else is left. The legacy `announce*` fields are
-     * still sent for older launchers but KnightLauncher no longer reads them, so neither
-     * do we.
-     *
-     * Each field packs two values: `banner` is `url|intensity` (the intensity is the
-     * desktop launcher's dimming factor; we use our own scrim) and `content` is
-     * `title|body`. Timestamps arrive as JSON *strings*.
+     * Mirrors KnightLauncher 2.8's `updateBanner`: the Official server's `events` minus ended ones (upcoming stay), and
+     * `defaultEvent*` only when nothing else is left. The legacy `announce*` fields are ignored, as upstream does. `banner`
+     * is `url|intensity` (we use our own scrim), `content` is `title|body`; timestamps arrive as JSON strings.
      */
     internal fun parse(payload: String, now: Long = System.currentTimeMillis()): List<Event> {
         val servers = JSONObject(stripTrailingCommas(payload)).optJSONArray("serverlist")
@@ -128,9 +113,8 @@ object NewsFeed {
     }
 
     /**
-     * One event, or null if it has no title to show. The service is cleartext, so the
-     * image and link are only kept when they are HTTPS; an event without them still
-     * shows, as it does upstream, just without a banner or a tap target.
+     * Null without a title. Image and link are kept only when HTTPS; such an event still shows, as upstream, without a
+     * banner or tap target.
      */
     private fun event(banner: String, content: String, link: String, startsAt: String, endsAt: String): Event? {
         val title = content.substringBefore('|').trim()
@@ -146,10 +130,8 @@ object NewsFeed {
     }
 
     /**
-     * Flamingo writes a trailing comma after the last field of every `events` entry
-     * (`"endsAt":"…",}`). KnightLauncher links the reference org.json, which accepts that;
-     * Android's org.json does not, and rejects the whole payload. Drops any comma that
-     * directly precedes a `}` or `]`, leaving string contents untouched.
+     * Flamingo writes a trailing comma after the last field of every event (`"endsAt":"…",}`): reference org.json accepts it,
+     * Android's rejects the whole payload. Drops a comma directly before `}` or `]`, outside strings.
      */
     internal fun stripTrailingCommas(json: String): String {
         val out = StringBuilder(json.length)
@@ -165,8 +147,6 @@ object NewsFeed {
             } else if (c == '"') {
                 inString = true
             } else if (c == '}' || c == ']') {
-                // Outside a string, everything after the previous token is whitespace, so a
-                // comma found here is structural.
                 var i = out.length - 1
                 while (i >= 0 && out[i].isWhitespace()) i--
                 if (i >= 0 && out[i] == ',') out.deleteCharAt(i)
@@ -176,11 +156,7 @@ object NewsFeed {
         return out.toString()
     }
 
-    /**
-     * The card's chip: how long until the event starts, how long it has left, or that it
-     * has ended. Null when neither bound is set -- an evergreen event has nothing to
-     * count down.
-     */
+    /** Null when neither bound is set: an evergreen event has nothing to count down. */
     fun statusLabel(context: Context, startsAt: Long, endsAt: Long): String? {
         val now = System.currentTimeMillis()
         return when {
@@ -201,7 +177,6 @@ object NewsFeed {
         }
     }
 
-    /** Banner image, cached on disk. Null if it cannot be fetched or decoded. */
     suspend fun image(context: Context, url: String, reqWidth: Int): Bitmap? =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -230,8 +205,7 @@ object NewsFeed {
                         val read = input.read(buffer)
                         if (read < 0) break
                         total += read
-                        // The service is unauthenticated cleartext; do not let it
-                        // decide how much of the cache directory to fill.
+                        // Unauthenticated cleartext must not decide how much of the cache directory to fill.
                         if (total > MAX_IMAGE_BYTES) throw java.io.IOException("banner too large")
                         output.write(buffer, 0, read)
                     }

@@ -5,13 +5,10 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The part of a touch layout that is worth sharing between devices and platforms: where each
- * control sits, how big it is, whether it shows, plus the global opacity and "Show Combat Buttons".
- *
- * Left out on purpose: `renderScale` (a per-device performance setting -- a phone's export must
- * not change a tablet's framebuffer) and `controlsEnabled` (a user switch, not an arrangement).
- * Everything that decides what a control *does* (type, button/key code, label, flags) is also
- * left out: it always comes from the app's own node definitions, never from a file.
+ * What is worth sharing between devices: each control's position, size and visibility, plus global opacity and "Show
+ * Combat Buttons". Left out: `renderScale` (per-device performance) and `controlsEnabled` (a switch, not an arrangement),
+ * and everything that decides what a control does (type, codes, label, flags), which always comes from the app's own
+ * node definitions.
  */
 class SharedLayout(
     val name: String,
@@ -28,14 +25,13 @@ class SharedLayout(
     )
 }
 
-/** Why a file was refused. The whole file is refused: nothing is ever applied partially. */
+/** The whole file is refused: nothing is applied partially. */
 class LayoutFormatException(val reason: Reason, message: String) : Exception(message) {
     enum class Reason { INVALID, NEWER, TOO_LARGE }
 }
 
 /**
- * The export/import file format, shared with the iOS app (`SKTouchControls.m`), so a layout
- * exported on one imports on the other:
+ * The export/import format, shared with iOS (`SKTouchControls.m`):
  *
  * ```
  * { "format": "skapsule-controls", "version": 1, "name": "My layout",
@@ -43,11 +39,10 @@ class LayoutFormatException(val reason: Reason, message: String) : Exception(mes
  *   "nodes": [ { "id": "btn_esc", "xPercent": 0.06, "yPercent": 0.1, "scale": 1.0, "visible": true } ] }
  * ```
  *
- * Positions are fractions of the landscape surface, so they hold across screen sizes. A file is
- * untrusted input: [parse] checks the format and version, caps size and node count, requires
- * finite numbers and clamps them to the ranges the editor itself allows, rejects duplicate ids,
- * and ignores ids this build does not know. [applyTo] then lays the values over the app's own
- * nodes, so a file can move and resize controls but can never add one or change what it sends.
+ * Positions are fractions of the landscape surface. A file is untrusted: [parse] checks format and version, caps size and
+ * node count, requires finite numbers clamped to the editor's ranges, rejects duplicate ids and ignores unknown ones.
+ * [applyTo] lays the values over the app's own nodes, so a file can move and resize controls but never add one or change
+ * what it sends.
  */
 object TouchLayoutShare {
     const val FORMAT = "skapsule-controls"
@@ -116,11 +111,9 @@ object TouchLayoutShare {
                     scale = o.finite("scale").toFloat()
                         .coerceIn(TouchControlManager.MIN_NODE_SCALE, TouchControlManager.MAX_NODE_SCALE),
                     visible = o.opt("visible") as? Boolean ?: throw invalid("node $i has no visibility"),
-                    // Optional: a file from before the option existed leaves it on.
                     autoRotate = o.opt("autoRotate") as? Boolean ?: true,
                 )
-                // An id this build doesn't have (a newer control) is skipped, but a repeat of a
-                // known one means the file is inconsistent, so it is refused.
+                // An unknown id (a newer control) is skipped; a repeat of a known one means the file is inconsistent and is refused.
                 if (id !in known) continue
                 if (nodes.put(id, state) != null) throw invalid("duplicate id $id")
             }
@@ -139,9 +132,7 @@ object TouchLayoutShare {
     }
 
     /**
-     * [base] with this arrangement laid over it: opacity and each known node's
-     * position, size and visibility. `controlsEnabled` and `renderScale` stay [base]'s, and a
-     * node the file doesn't mention keeps its default position.
+     * `controlsEnabled` and `renderScale` stay [base]'s; a node the file doesn't mention keeps its default position.
      */
     fun applyTo(shared: SharedLayout, base: TouchLayoutData): TouchLayoutData {
         val nodes = TouchControlManager.createDefaultLayout().nodes.map { canonical ->
@@ -165,7 +156,6 @@ object TouchLayoutShare {
         )
     }
 
-    /** A name that fits a list row and a file name: trimmed, one line, no control characters. */
     fun cleanName(raw: String?): String {
         val s = raw.orEmpty().filter { !it.isISOControl() }.trim().take(MAX_NAME).trim()
         return s.ifEmpty { DEFAULT_IMPORT_NAME }

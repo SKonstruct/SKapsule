@@ -9,13 +9,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 
-/**
- * Invisible 1px view whose only job is to receive soft-keyboard (IME) input and
- * forward it to SK via [NativeBridge]. SK renders its own text fields, so we don't
- * need a real editor — the IME just needs *some* focusable text-editor view to
- * target. The SurfaceView can't host an InputConnection without being subclassed,
- * so keeping this separate isolates IME plumbing from the render surface.
- */
+/** Invisible 1px view that receives IME input for SK, which draws its own text fields; the SurfaceView cannot host an InputConnection without subclassing. */
 class ImeBridgeView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -29,9 +23,7 @@ class ImeBridgeView @JvmOverloads constructor(
     override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
-        // VISIBLE_PASSWORD: no autocorrect/composing region, so the IME commits each
-        // character directly (we have no Editable to compose against). Action Done
-        // maps to Enter so login forms can submit from the keyboard.
+        // VISIBLE_PASSWORD: no composing region, so the IME commits each character directly. Action Done maps to Enter so login forms submit.
         outAttrs.inputType =
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_FULLSCREEN
@@ -39,11 +31,7 @@ class ImeBridgeView @JvmOverloads constructor(
     }
 }
 
-/**
- * Translates IME edits into SK's GLFW input path: printable text as key press, char input and key release (as a
- * desktop keyboard sends it), backspace/enter/delete as GLFW key transitions. There's no local [android.text.Editable]
- * — we forward and forget, since SK owns the actual text-field state.
- */
+/** Printable text as key press, char, key release (as a desktop keyboard sends it); backspace/enter/delete as key transitions. No local Editable: SK owns the text-field state. */
 private class SkInputConnection(view: View) : BaseInputConnection(view, false) {
 
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
@@ -52,7 +40,6 @@ private class SkInputConnection(view: View) : BaseInputConnection(view, false) {
     }
 
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
-        // VISIBLE_PASSWORD shouldn't compose; if an IME does anyway, treat as commit.
         return commitText(text, newCursorPosition)
     }
 
@@ -82,9 +69,8 @@ private class SkInputConnection(view: View) : BaseInputConnection(view, false) {
     }
 
     /**
-     * One typed character the way a desktop keyboard delivers it: key press, the character, key release. The game's
-     * text fields act on the text (a live search, a filter) at the key release; with the character alone it shows up
-     * but does nothing until Enter or Backspace. Text with no key (accents, emoji) goes as the character only.
+     * The game's text fields act on text (a live search) at key release; the character alone shows up but does nothing until
+     * Enter or Backspace. Text with no key (accents, emoji) goes as the character only.
      */
     private fun typeChar(codePoint: Int) {
         val key = GlfwKeys.keyFor(codePoint)

@@ -5,19 +5,9 @@ import android.util.Log
 import java.io.File
 
 /**
- * Stages frenchpress (the com.threerings.froth.* Steam-login shim) onto internal
- * storage. The jar is placed BEFORE projectx-pcode.jar on SK's runtime classloader
- * (SkBootstrap, via -Dfrenchpress.jar) so its SteamAPI/froth classes shadow the
- * froth-foamy ones bundled in SK.
- *
- * frenchpress is activated only in Steam mode (GameActivity passes its jar path then,
- * via -Dfrenchpress.jar). Web mode runs WITHOUT it on the classpath, so an explicit
- * Play(Web) always does web login even when a Steam refresh token is stored on disk —
- * frenchpress's stored token has priority over the empty-username web fallback, so
- * loading it for Web would silently re-use Steam. The jar is still staged on first use.
- *
- * Built from the frenchpress submodule via scripts/build-frenchpress-android.sh.
- * Re-staged whenever the APK changed since (like cacio/sk-bootstrap), so a rebuilt jar propagates next launch.
+ * The jar goes before projectx-pcode.jar on SK's classloader (SkBootstrap, -Dfrenchpress.jar) so its froth classes shadow
+ * the bundled ones. Steam mode only: Web runs without it, since its stored token would override an explicit Play(Web).
+ * Built by scripts/build-frenchpress-android.sh; re-staged whenever the APK changed, so a rebuilt jar propagates.
  */
 object FrenchpressInstaller {
 
@@ -28,12 +18,7 @@ object FrenchpressInstaller {
     fun homeDir(context: Context): File = File(context.filesDir, DIR_NAME)
     fun jar(context: Context): File = File(homeDir(context), JAR_NAME)
 
-    /**
-     * The Steam refresh-token store (frenchpress FileCredentialStore). Lives under
-     * the JVM's user.home (filesDir/home, see sklauncher.c) — outside the getdown sk/
-     * tree so updates can't wipe it. Pointed at via FRENCHPRESS_CRED_FILE. Its presence
-     * is how the launcher decides whether a first-login credential prompt is needed.
-     */
+    /** FileCredentialStore's file, under the JVM's user.home, outside the getdown sk/ tree so updates cannot wipe it; its presence says whether a first sign-in is needed. */
     fun credFile(context: Context): File =
         File(context.filesDir, "home/$DIR_NAME/steam.creds")
 

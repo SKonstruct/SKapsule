@@ -34,57 +34,48 @@ class TouchControlOverlay @JvmOverloads constructor(
     private val controlViews = mutableListOf<BaseTouchControl>()
     private var inEditMode = false
 
-    /** True while the editor is open, so a host can leave it cleanly (leaving saves). */
     val isEditing: Boolean get() = inEditMode
 
-    // Play-mode touch routing: which control each active pointer was captured by, keyed
-    // by pointer id. A pointer stays with the control it landed on for its whole life.
+    // Play-mode routing: a pointer stays with the control it landed on for its whole life, keyed by pointer id.
     private val pointerTargets = SparseArray<BaseTouchControl>()
 
-    // Pointer currently driving SK's mouse cursor (the one that landed on no control).
-    // SK's UI is a single cursor, so only the first such pointer is forwarded.
+    // The pointer driving SK's mouse cursor (the one that landed on no control); SK's UI has a single cursor.
     private var cursorPointerId = MotionEvent.INVALID_POINTER_ID
 
-    /** Latched at DOWN: buttonState reads 0 by the time the release arrives. */
+    /** Latched at DOWN: buttonState reads 0 by release. */
     private var cursorButton = 0
 
-    // A mouse is one pointer however many buttons it has: the second button never gets a DOWN
-    // of its own, and releasing the first while the second is held never gets an UP. So a mouse
-    // cursor is driven by diffing buttonState (below), not by pointer events.
+    // A mouse is one pointer however many buttons: the second never gets its own DOWN, nor the first an UP while the second
+    // is held. So the cursor is driven by diffing buttonState, not by pointer events.
     private var cursorIsMouse = false
     private var mouseButtons = 0
     private var cursorX = 0f
     private var cursorY = 0f
 
-    // Edit state
     private var selectedView: BaseTouchControl? = null
     private var dX = 0f
     private var dY = 0f
 
-    /** The editor has two pages: arranging the controls, and the full settings with the controls locked. */
+    /** Arranging the controls, or the full settings with the controls locked. */
     enum class EditorPage { EDIT, SETTINGS }
 
     private var page = EditorPage.EDIT
 
-    // The selected control's dialog and the Edit | Settings strip (both built in init).
     private val nodePanel: LinearLayout
     private val tabStrip: LinearLayout
 
 
-    // Editor UI Panel
     private val editorPanel: LinearLayout
 
-    // The panel scrolls: the graphics rows make it taller than a landscape phone screen.
+    // Scrolls: the graphics rows make it taller than a landscape phone.
     private val editorScroll: android.widget.ScrollView
 
-    // Cached node settings views for fast updates
     private var cachedNodeTitle: TextView? = null
     private var cachedVisibleSwitch: Switch? = null
     private var cachedAutoRotateSwitch: Switch? = null
     private var cachedScaleLabel: TextView? = null
     private var cachedScaleSlider: SeekBar? = null
 
-    // Reset Layout double-tap gate
     private var resetArmed = false
     private var resetDotAnimator: android.animation.ObjectAnimator? = null
     private val resetDisarm = Runnable {
@@ -93,16 +84,13 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     init {
-        // Build editor panel
         editorPanel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(HudPalette.SURFACE)
             setPadding(32, 32, 32, 32)
-            // Bound the panel width so it doesn't stretch across the whole
-            // screen (a MATCH_PARENT separator otherwise forces a WRAP_CONTENT
-            // vertical LinearLayout to fill the full width).
+            // Bounded: a MATCH_PARENT separator would force the WRAP_CONTENT vertical LinearLayout across the whole screen.
             val panelWidth = (320 * resources.displayMetrics.density).toInt()
-            // Top, not centred: a panel taller than its scroll view would be cut off at both ends, with the top unreachable.
+            // Top, not centred: a taller panel would be cut off at both ends, the top unreachable.
             layoutParams = LayoutParams(panelWidth, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
 
             val panel = this
@@ -131,9 +119,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                 })
             }
 
-            // Resolution (render scale): lower = the game renders fewer pixels and
-            // the display upscales, making the HUD/UI physically larger and easier
-            // to touch on high-DPI screens. 0 -> the floor (60%, or 30% unlocked), 100 -> 1.0x.
+            // Resolution (render scale): lower means fewer pixels and a bigger HUD. 0 -> the floor (60%, or 30% unlocked), 100 -> 1.0x.
             val resolutionLabel = whiteText(resolutionText()).apply { tag = "resolutionLabel" }
             val resolutionSlider = SeekBar(context).apply {
                 max = 100
@@ -143,8 +129,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                         // Moving the slider to re-map it (the floor changed) must not rewrite the scale.
                         if (!fromUser && resolutionSliderRemapping) return
-                        // Track the value live, but defer the (surface-rebuilding)
-                        // apply to release so a drag doesn't thrash the EGL surface.
+                        // Track live, apply on release: the surface rebuild would thrash EGL mid-drag.
                         layoutData.renderScale = progressToRenderScale(progress, resolutionFloor())
                         refreshSliderLabels()
                         updateGfxEnabled(panel)
@@ -167,7 +152,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                        // Applied on release, like the resolution: the surface may be rebuilt.
+                        // On release, like the resolution.
                         GfxSettings.setSharpenPercent(context, progress)
                         gfxChangeListener?.invoke()
                     }
@@ -193,7 +178,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                     fpsChangeListener?.invoke(on)
                 },
             )
-            // Avoid screen edges: applied to the game live.
             addView(
                 switchRow(context.getString(R.string.pref_avoid_edges), "avoidEdgesSwitch", GfxSettings.avoidEdges(context)) { on ->
                     GfxSettings.setAvoidEdges(context, on)
@@ -238,15 +222,14 @@ class TouchControlOverlay @JvmOverloads constructor(
                 gfxChangeListener?.invoke()
             }
 
-            // Layouts (presets, export, import) and Reset Layout share a row. The host Activity provides the
-            // library (it needs the file pickers of an Activity), so Layouts stays hidden until a host sets one,
-            // and Reset then takes the whole row.
+            // Layouts and Reset Layout share a row. The host Activity provides the library (it needs file pickers), so Layouts stays
+            // hidden until a host sets one, and Reset then takes the whole row.
             val layoutsButton = brandButton(context.getString(R.string.layouts_button), filled = false).apply {
                 tag = "layoutsButton"
                 visibility = View.GONE
                 setOnClickListener { layoutLibraryRequestListener?.invoke() }
             }
-            // Reset Layout is double-tap gated so a stray tap doesn't wipe work.
+            // Double-tap gated so a stray tap does not wipe work.
             val resetButton = brandButton(resetLabel(), filled = defaultIsNewer()).apply {
                 tag = "resetButton"
                 setOnClickListener { handleResetTap(this) }
@@ -256,7 +239,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                     orientation = LinearLayout.HORIZONTAL
                     setPadding(0, dp(8), 0, 0)
                     addView(layoutsButton, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
-                    // A dot flashes in the corner while the default has changed since this layout was made.
                     addView(
                         FrameLayout(context).apply {
                             addView(resetButton, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -283,7 +265,7 @@ class TouchControlOverlay @JvmOverloads constructor(
 
         editorScroll = android.widget.ScrollView(context).apply {
             visibility = View.GONE
-            // Below the tab strip, and scrolling in what is left: the panel is taller than a landscape phone.
+            // Below the tab strip, scrolling in what is left.
             val d = resources.displayMetrics.density
             layoutParams = LayoutParams((320 * d).toInt(), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
                 .apply {
@@ -293,8 +275,7 @@ class TouchControlOverlay @JvmOverloads constructor(
             addView(editorPanel)
         }
 
-        // The selected control's dialog: its own small panel, docked at the middle of the screen or as near to
-        // it as the control being dragged allows (see dockNodePanel). Edit page only.
+        // The selected control's dialog (Edit page only): docked at the middle of the screen or nearest it (dockNodePanel).
         val density = resources.displayMetrics.density
         nodePanel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -314,7 +295,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                     }
                 }
             }.also { addView(it) }
-            // Left stick only: whether the stick turns the player towards where it moves them.
             cachedAutoRotateSwitch = Switch(context).apply {
                 text = "Auto rotate player"
                 setTextColor(Color.WHITE)
@@ -356,7 +336,7 @@ class TouchControlOverlay @JvmOverloads constructor(
             }
         }
 
-        // Edit | Settings, top centre, while the editor is open. The gear button closes the editor.
+        // Top centre while the editor is open.
         tabStrip = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(HudPalette.SURFACE)
@@ -385,8 +365,8 @@ class TouchControlOverlay @JvmOverloads constructor(
     private var resolutionSliderRemapping = false
 
     /**
-     * "Unlock lower resolutions" changed: the slider's range changes with it. Locking again lifts a scale below the
-     * floor back up to it and tells the game; otherwise the scale stays and only the thumb moves.
+     * Locking again lifts a scale below the floor back up to it and tells the game; otherwise the scale stays and only the
+     * thumb moves.
      */
     private fun applyResolutionFloor() {
         val floor = resolutionFloor()
@@ -407,10 +387,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         setTextColor(Color.WHITE)
     }
 
-    /**
-     * A slider takes the panel's full width on its own row. Above it, the title (with the current value in it)
-     * on the left and a reset-to-default icon at the far end.
-     */
+    /** Title (with the value) on the left, reset-to-default icon at the far end, slider below. */
     private fun addSliderRow(parent: LinearLayout, title: TextView, slider: SeekBar, onReset: () -> Unit) {
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -432,7 +409,6 @@ class TouchControlOverlay @JvmOverloads constructor(
         parent.addView(slider, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    /** The panel's text buttons in the brand colours: outlined, or filled when they need attention. */
     private fun brandButton(label: String, filled: Boolean) = Button(context).apply {
         text = label
         isAllCaps = false
@@ -471,9 +447,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     private fun sharpenText(percent: Int): String =
         if (percent <= 0) context.getString(R.string.gfx_sharpen_off) else context.getString(R.string.gfx_sharpen_value, percent)
 
-    /**
-     * Sharp HUD needs a scene smaller than the window, so it is greyed out at 100% resolution.
-     */
+    /** Sharp HUD needs a scene smaller than the window, so it is greyed out at 100% resolution. */
     private fun updateGfxEnabled(panel: LinearLayout) {
         val applies = GfxSettings.sharpHudApplies(layoutData.renderScale)
         panel.findViewWithTag<Switch>("sharpHudSwitch")?.apply {
@@ -483,8 +457,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     private fun buildControls() {
-        // A pointer still routed to a view we are about to discard would leave its
-        // button or axis held down in the native mailbox for good.
+        // A pointer still routed to a discarded view would leave its button or axis held in the native mailbox for good.
         cancelActivePointers()
         controlViews.forEach { removeView(it) }
         controlViews.clear()
@@ -503,17 +476,12 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     /**
-     * Single source of truth for control visibility and alpha. Call this on any
-     * state change (mode toggle, opacity change, enable toggle, rebuild) so the
-     * displayed appearance never drifts out of sync.
-     *
-     * In edit mode visible controls are boosted to at least [EDIT_MODE_MIN_OPACITY]
-     * so they're easy to see and drag; hidden controls show faintly. Exiting edit
-     * mode restores the user's chosen global opacity (and hides hidden controls).
+     * Single source of truth for control visibility and alpha: call on any state change. In edit mode visible controls are
+     * boosted to at least [EDIT_MODE_MIN_OPACITY] and hidden ones show faintly; exiting restores the user's opacity.
      */
     /**
-     * Outside a level every button except ESC is hidden; only the joysticks and ESC stay. ESC stays because without a
-     * hardware keyboard it is the only way out of a menu. The editor shows every button, or they could not be arranged.
+     * Outside a level only the joysticks and ESC stay: without a hardware keyboard ESC is the only way out of a menu. The
+     * editor shows every button, or they could not be arranged.
      */
     private fun isHiddenByShowButtons(node: ControlNode): Boolean =
         !layoutData.actionBarVisible &&
@@ -521,7 +489,6 @@ class TouchControlOverlay @JvmOverloads constructor(
             node.type == ControlType.BUTTON &&
             node.id != TouchControlManager.NODE_ESC
 
-    /** The game reported where the player is (see [NativeBridge.onCombatState]); call on the UI thread. */
     fun onCombatState(state: Int) {
         val show = TouchControlManager.combatButtonsShown(state)
         if (layoutData.actionBarVisible == show) return
@@ -529,7 +496,6 @@ class TouchControlOverlay @JvmOverloads constructor(
         applyControlAppearance()
     }
 
-    /** Flips "Show Controls" from outside the editor (the chrome Show Controls button). */
     fun toggleControlsEnabled(): Boolean {
         layoutData.controlsEnabled = !layoutData.controlsEnabled
         editorPanel.findViewWithTag<Switch>("enableSwitch")?.isChecked = layoutData.controlsEnabled
@@ -538,7 +504,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         return layoutData.controlsEnabled
     }
 
-    /** "Auto rotate player" off on the left stick (and the controls on): [StrafeInput] keeps the player facing where they are while only the left stick moves them. */
+    /** [StrafeInput] keeps the player facing where they are while only the left stick moves them. */
     private fun syncFacingLock() {
         StrafeInput.setAutoRotateOff(
             layoutData.controlsEnabled &&
@@ -558,13 +524,11 @@ class TouchControlOverlay @JvmOverloads constructor(
             }
         }
 
-        // Keep SK's view of the virtual controller in sync: it must see the pad as
-        // connected whenever the controls are enabled, or its glfwGetGamepadState
-        // poll reports "no controller" and every touch input is dropped.
+        // SK must see the pad as connected whenever the controls are enabled, or glfwGetGamepadState reports "no controller" and
+        // every touch is dropped.
         NativeBridge.onVirtualGamepadConnected(enabled)
         syncFacingLock()
 
-        // Notify Activity if there's a listener to update static buttons (Keyboard, Gear)
         // The chrome buttons follow the controls' own opacity, including the editor's boost while arranging.
         val editBoost = inEditMode && page == EditorPage.EDIT
         opacityChangeListener?.invoke(
@@ -594,22 +558,15 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     var opacityChangeListener: ((Float) -> Unit)? = null
 
-    /**
-     * Notified with whether the controls are on, so the chrome eye icon can follow. The keyboard, gear and eye
-     * buttons stay on screen either way.
-     */
+    /** The keyboard, gear and eye buttons stay on screen either way. */
     var controlsEnabledChangeListener: ((Boolean) -> Unit)? = null
 
     val controlsEnabled: Boolean get() = layoutData.controlsEnabled
 
-    // Notified with the chosen render scale (0.5..1.0) when the resolution slider
-    // moves; the host Activity applies it to the game surface.
+    // The host Activity applies the render scale (0.5..1.0) to the game surface.
     var renderScaleChangeListener: ((Float) -> Unit)? = null
 
-    /**
-     * Set by the host Activity (the launcher's editor and the game) to open the layout library
-     * (presets, export, import). Setting it is what reveals the panel's "Layouts" button.
-     */
+    /** Setting it reveals the panel's "Layouts" button. */
     var layoutLibraryRequestListener: (() -> Unit)? = null
         set(value) {
             field = value
@@ -617,8 +574,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                 if (value != null) View.VISIBLE else View.GONE
         }
 
-    // Notified when sharpening or Sharp HUD changes (read back from GfxSettings), and with the FPS
-    // counter's new state.
+    // Sharpening or Sharp HUD changed (read back from GfxSettings), or the FPS counter.
     var gfxChangeListener: (() -> Unit)? = null
     var fpsChangeListener: ((Boolean) -> Unit)? = null
 
@@ -628,8 +584,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     /** "Avoid screen edges" was switched (read it back from [GfxSettings.avoidEdges]); the game re-insets its surface. */
     var avoidEdgesChangeListener: (() -> Unit)? = null
 
-    // Notified whenever edit mode is entered/exited so the host can toggle
-    // drag-to-reposition on the static chrome buttons (gear/keyboard).
+    // Lets the host toggle drag-to-reposition on the chrome buttons.
     var editModeChangeListener: ((Boolean) -> Unit)? = null
 
     fun currentRenderScale(): Float = layoutData.renderScale
@@ -640,10 +595,8 @@ class TouchControlOverlay @JvmOverloads constructor(
         val w = right - left
         val h = bottom - top
 
-        // Base sizes
         val baseJoySize = w * 0.135f
-        // Same edge length as the chrome icon buttons. The old w*0.067 fraction came out
-        // noticeably larger than them on a phone, which is what made the row look oversized.
+        // Same edge length as the chrome icon buttons (the old w*0.067 looked oversized on a phone).
         val baseBtnSize = resources.getDimension(R.dimen.chrome_button_size)
 
         for (view in controlViews) {
@@ -651,8 +604,7 @@ class TouchControlOverlay @JvmOverloads constructor(
             val base = if (node.type == ControlType.BUTTON) baseBtnSize * BUTTON_SIZE_FACTOR else baseJoySize
             val size = base * node.scale
 
-            // A stick lives in a square zone around its saved spot (kept on screen); the stick
-            // appears inside it, under the thumb.
+            // A stick lives in a square zone around its saved spot (kept on screen); it appears inside it, under the thumb.
             if (view is TouchJoystickView) {
                 val zone = minOf(size * FLOAT_ZONE_FACTOR, h * 0.62f, w * 0.36f)
                 val zl = (w * node.xPercent - zone / 2f).coerceIn(0f, maxOf(0f, w - zone))
@@ -691,13 +643,11 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     fun toggleEditMode() {
-        // Whatever is under a finger right now stops receiving events on the other side
-        // of this switch, so release it first.
+        // Whatever is under a finger stops receiving events across this switch: release it first.
         cancelActivePointers()
         inEditMode = !inEditMode
 
         if (!inEditMode) {
-            // Save layout when exiting edit mode
             TouchControlManager.saveLayout(context, layoutData)
             selectedView = null
         }
@@ -706,7 +656,6 @@ class TouchControlOverlay @JvmOverloads constructor(
         editModeChangeListener?.invoke(inEditMode)
     }
 
-    /** Switches between the Edit and Settings pages (the tab strip). Only while the editor is open. */
     fun showPage(next: EditorPage) {
         if (!inEditMode) return
         page = next
@@ -714,11 +663,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         applyPage()
     }
 
-    /**
-     * Shows what the current page needs and nothing else. Edit: the controls draggable and outlined, plus the
-     * selected control's small dialog. Settings: the controls as they play but locked (no game input), plus
-     * the full panel. Closed: neither.
-     */
+    /** Edit: controls draggable plus the selected control's dialog. Settings: controls locked, plus the full panel. */
     private fun applyPage() {
         tabStrip.visibility = if (inEditMode) View.VISIBLE else View.GONE
         tabStrip.findViewWithTag<View>("tabEdit")?.alpha = if (page == EditorPage.EDIT) 1f else 0.55f
@@ -738,7 +683,6 @@ class TouchControlOverlay @JvmOverloads constructor(
         bringChromeToFront()
     }
 
-    /** The panels and the strip sit above the controls, whatever order they were added in. */
     private fun bringChromeToFront() {
         editorScroll.bringToFront()
         nodePanel.bringToFront()
@@ -751,7 +695,6 @@ class TouchControlOverlay @JvmOverloads constructor(
             resetArmed = false
             resetLayout()
         } else {
-            // First tap: arm and wait for a confirming second tap.
             resetArmed = true
             button.text = RESET_CONFIRM_LABEL
             styleBrandButton(button, filled = true)
@@ -762,12 +705,10 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     private fun resetLayout() = applyLayout(TouchControlManager.createDefaultLayout())
 
-    /** True while this layout was made from an older default than the app now ships. */
     private fun defaultIsNewer() = layoutData.defaultVersion < TouchControlManager.DEFAULT_LAYOUT_VERSION
 
     private fun resetLabel() = RESET_LABEL
 
-    /** The corner dot flashes while the default is newer, and is gone (and stopped) otherwise. */
     private fun updateResetDot() {
         val dot = editorPanel.findViewWithTag<View>("resetDot") ?: return
         if (defaultIsNewer()) {
@@ -807,11 +748,9 @@ class TouchControlOverlay @JvmOverloads constructor(
         }
     }
 
-    /** A copy of the live layout, safe to keep or edit without touching the controls on screen. */
     fun currentLayoutSnapshot(): TouchLayoutData =
         layoutData.copy(nodes = layoutData.nodes.map { it.copy() }.toMutableList())
 
-    /** Replaces the layout wholesale (Reset, or a preset/import from the layout library). */
     fun applyLayout(data: TouchLayoutData) {
         val previousRenderScale = layoutData.renderScale
         // Whether the combat buttons show follows the game, not the layout: a reset, preset or import does not flip it.
@@ -821,7 +760,6 @@ class TouchControlOverlay @JvmOverloads constructor(
         buildControls()
         TouchControlManager.saveLayout(context, layoutData)
 
-        // Refresh the global controls to reflect the restored defaults.
         editorPanel.findViewWithTag<Switch>("enableSwitch")?.isChecked = layoutData.controlsEnabled
         // Moving the slider fires its listener, which rounds the opacity to a whole slider step;
         // put the exact value back so a preset or import keeps what it said.
@@ -844,30 +782,19 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     /**
-     * Forwarded pointer events that hit no control, in this overlay's coordinate space,
-     * with a `MotionEvent.ACTION_DOWN`/`_MOVE`/`_UP` action. The host Activity turns
-     * these into SK mouse-cursor input. Set by GameActivity.
-     *
-     * The overlay claims every gesture in play mode, so it — not the SurfaceView
-     * underneath — is the only thing that sees touches; without forwarding, a tap that
-     * misses a control would be lost, and (worse) letting the SurfaceView take the
-     * gesture instead means no *later* finger in it can ever reach a control.
+     * Pointers that hit no control, in this overlay's space, as ACTION_DOWN/_MOVE/_UP; GameActivity turns them into SK cursor
+     * input. The overlay claims every gesture in play mode, so without forwarding a missed tap is lost, and letting the
+     * SurfaceView take the gesture would keep any later finger from reaching a control.
      */
     var cursorTouchListener: ((action: Int, x: Float, y: Float, button: Int) -> Unit)? = null
 
     /**
-     * Take every gesture ourselves instead of letting ViewGroup hand one to a child.
-     *
-     * Without this the platform routes each pointer straight to whichever control view
-     * contains it, [handlePlayTouch] only ever sees the gestures that missed everything,
-     * and [pointerTargets] stays empty — so nothing can release a held control when the
-     * layout is rebuilt or the controls are switched off, and the cursor pass-through
-     * only works for the first finger. Owning the dispatch keeps all of that in one place.
+     * Otherwise the platform routes each pointer straight to the control containing it: [handlePlayTouch] sees only misses,
+     * [pointerTargets] stays empty (nothing can release a held control on rebuild), and the cursor works for one finger only.
      */
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        // Never in edit mode: the editor panel is a child, and its sliders and switches
-        // need their own touches. Control views return false from onTouchEvent while
-        // editing, so drag gestures still fall through to us there.
+        // Never in edit mode: the editor panel's sliders and switches need their own touches (controls return false from
+        // onTouchEvent while editing, so drags still reach us).
         return !inEditMode
     }
 
@@ -876,15 +803,12 @@ class TouchControlOverlay @JvmOverloads constructor(
         if (!inEditMode) {
             return handlePlayTouch(event)
         }
-        // The Settings page shows the controls but does not let them be moved or pressed.
         if (page == EditorPage.SETTINGS) return true
 
-        // --- Edit Mode Logic ---
         val action = event.actionMasked
 
         when (action) {
             MotionEvent.ACTION_DOWN -> {
-                // Find tapped view
                 var tappedView: BaseTouchControl? = null
                 for (i in controlViews.size - 1 downTo 0) {
                     val view = controlViews[i]
@@ -896,21 +820,18 @@ class TouchControlOverlay @JvmOverloads constructor(
 
                 if (tappedView != null) {
                     selectView(tappedView)
-                    // Layout coordinates, as the hit test uses. `x`/`y` include the view's
-                    // translation, which would put the grab point somewhere else.
+                    // Layout coordinates, as the hit test uses: x/y include the view's translation.
                     dX = tappedView.left - event.x
                     dY = tappedView.top - event.y
                 } else {
-                    // Tap on empty space deselects
                     selectView(null)
                 }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 selectedView?.let { view ->
-                    // The saved percent is the only position; onLayout places the view from
-                    // it. Moving the view as well (view.x = ...) left a translation behind
-                    // that the next layout added on top, so a control jumped on the next tap.
+                    // The saved percent is the only position: also moving the view left a translation the next layout added, so a control
+                    // jumped on the next tap.
                     view.node.xPercent = dragPercent(event.x, dX, view.width.toFloat(), width.toFloat())
                     view.node.yPercent = dragPercent(event.y, dY, view.height.toFloat(), height.toFloat())
                     requestLayout()
@@ -918,7 +839,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                // Done dragging: the control may have moved, so the dialog finds its spot again.
                 dockNodePanel()
                 return true
             }
@@ -927,11 +847,8 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     /**
-     * Which mouse button a pointer represents.
-     *
-     * A finger has no buttons and reports 0, which is what we want — left. A real mouse
-     * fills buttonState, and reporting its secondary click as a left click (which is what
-     * happened before) makes context menus unreachable.
+     * A finger reports 0 (left). A real mouse fills buttonState; reporting its secondary click as left made context menus
+     * unreachable.
      */
     private fun glfwButton(event: MotionEvent): Int = when {
         event.buttonState and MotionEvent.BUTTON_SECONDARY != 0 -> 1
@@ -944,14 +861,9 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     /**
-     * Routes each pointer independently.
-     *
-     * The previous version hit-tested with `event.x`/`event.y`, which are pointer *0*'s
-     * coordinates whatever the action is. So while one thumb held a joystick, every other
-     * finger was tested at the joystick's position and no button could ever be pressed —
-     * and a release was delivered to whichever control held pointer 0, leaving buttons
-     * stuck down. Android's own dispatch doesn't help here (it would hand a whole gesture
-     * to one child), hence the manual per-pointer routing.
+     * event.x/y are pointer 0's whatever the action, so testing every finger there meant no button could be pressed while
+     * a thumb held a joystick, and a release hit whichever control held pointer 0 (stuck buttons). Android's dispatch would
+     * hand a whole gesture to one child, hence manual per-pointer routing.
      */
     private fun handlePlayTouch(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -961,19 +873,16 @@ class TouchControlOverlay @JvmOverloads constructor(
                 val x = event.getX(index)
                 val y = event.getY(index)
 
-                // A stick's view is its zone, so it is found by position like any control.
-                // Buttons come later in the list, so one lying over the zone wins the touch.
+                // A stick's view is its zone, found by position like any control; later buttons lying over it win the touch.
                 val target = controlViews.lastOrNull { view ->
                     view.visibility == View.VISIBLE && isPointInsideView(x, y, view)
                 }
                 if (target != null && pointerTargets.indexOfValue(target) >= 0) {
-                    // A second finger on a control another finger already holds: swallow
-                    // it rather than letting it click through into the game world.
+                    // A second finger on a held control is swallowed rather than clicking through into the game world.
                     return true
                 }
-                // Capture only if the control actually took the press: a joystick refuses
-                // a touch inside its bounding box but outside its circle, and that
-                // pointer should still reach the game cursor.
+                // Capture only if the control took the press: a joystick refuses a touch in its box but outside its circle, which should
+                // still reach the game cursor.
                 if (target != null && dispatchToControl(target, MotionEvent.ACTION_DOWN, event, index)) {
                     pointerTargets.put(id, target)
                 } else if (cursorPointerId == MotionEvent.INVALID_POINTER_ID) {
@@ -990,8 +899,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                         cursorTouchListener?.invoke(MotionEvent.ACTION_DOWN, x, y, cursorButton)
                     }
                 }
-                // Always claim the gesture: a miss must not hand it to the SurfaceView,
-                // or the fingers that follow could never reach a control.
+                // Always claim the gesture: handing a miss to the SurfaceView would keep later fingers from reaching a control.
                 return true
             }
 
@@ -1026,7 +934,6 @@ class TouchControlOverlay @JvmOverloads constructor(
                 } else if (id == cursorPointerId) {
                     cursorPointerId = MotionEvent.INVALID_POINTER_ID
                     if (cursorIsMouse) {
-                        // The last button up ends the gesture; anything still held is released.
                         syncMouseButtons(0, event.getX(index), event.getY(index))
                         cursorIsMouse = false
                     } else {
@@ -1043,17 +950,13 @@ class TouchControlOverlay @JvmOverloads constructor(
 
             MotionEvent.ACTION_CANCEL -> {
                 cancelActivePointers()
-                // cancelActivePointers has already released the cursor.
                 return true
             }
         }
         return false
     }
 
-    /**
-     * Hands one pointer to one control as a single-pointer event in the control's own
-     * coordinate space, so `getX(actionIndex)` inside the control is always that pointer.
-     */
+    /** Single-pointer event in the control's own space, so getX(actionIndex) inside the control is always that pointer. */
     private fun dispatchToControl(
         view: BaseTouchControl,
         action: Int,
@@ -1064,7 +967,6 @@ class TouchControlOverlay @JvmOverloads constructor(
             event.downTime,
             event.eventTime,
             action,
-            // A stick is translated away from where it was laid out; every other control has none.
             event.getX(pointerIndex) - view.left - view.translationX,
             event.getY(pointerIndex) - view.top - view.translationY,
             event.metaState,
@@ -1074,11 +976,8 @@ class TouchControlOverlay @JvmOverloads constructor(
         return handled
     }
 
-    /** Releases every control currently held, so nothing stays latched in the native
-     *  gamepad mailbox when the layout is rebuilt or the controls are switched off. */
     private fun cancelActivePointers() {
-        // Sweep every control, not just the ones we hold a pointer for: a control can
-        // also be mid-press from a touch the platform delivered directly.
+        // Every control, not just those we hold a pointer for: one can be mid-press from a touch the platform delivered directly.
         controlViews.forEach { dispatchCancel(it) }
         pointerTargets.clear()
         if (cursorPointerId != MotionEvent.INVALID_POINTER_ID) {
@@ -1093,15 +992,11 @@ class TouchControlOverlay @JvmOverloads constructor(
         }
     }
 
-    /**
-     * Mouse button changes that arrive outside the touch stream (a button pressed or released
-     * while another is held is a generic motion event). Ignored unless the mouse is the cursor.
-     */
+    /** A button change while another is held is a generic motion event; ignored unless the mouse is the cursor. */
     fun onMouseButtonChange(buttonState: Int, x: Float, y: Float) {
         if (cursorIsMouse) syncMouseButtons(buttonState, x, y)
     }
 
-    /** Sends a press or release for each mouse button whose state differs from the last call. */
     private fun syncMouseButtons(buttonState: Int, x: Float, y: Float) {
         cursorX = x
         cursorY = y
@@ -1161,7 +1056,6 @@ class TouchControlOverlay @JvmOverloads constructor(
         }
     }
 
-    /** Puts the selected control's dialog at the middle of the screen, or nearest to it clear of the control (DialogDock). */
     private fun dockNodePanel() {
         if (selectedView == null) return
         if (nodePanel.visibility != View.VISIBLE || width == 0 || height == 0) return
@@ -1171,7 +1065,6 @@ class TouchControlOverlay @JvmOverloads constructor(
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
         )
         val reserved = listOf(
-            // The tab strip, and the standalone editor's Done button at the top end.
             Box(
                 tabStrip.left + tabStrip.translationX,
                 0f,
@@ -1203,29 +1096,23 @@ class TouchControlOverlay @JvmOverloads constructor(
     companion object {
         private const val NODE_PANEL_DP = 240
 
-        /** Where the game's chrome row ends, as a fraction of the width (the keyboard button's centre, GameActivity.CHROME_KEYBOARD_X). */
+        /** Fraction of the width (the keyboard button's centre, GameActivity.CHROME_KEYBOARD_X). */
         private const val CHROME_ROW_RIGHT_X = 0.4068f
         private const val RESET_LABEL = "Reset Layout"
         private const val RESET_CONFIRM_LABEL = "Tap again to confirm"
         private const val RESET_CONFIRM_WINDOW_MS = 2500L
 
-        // In edit mode, visible controls are shown at least this opaque so they're
-        // easy to see and drag, even if the user's global opacity is very low.
+        // In edit mode visible controls show at least this opaque, even at a very low global opacity.
         private const val EDIT_MODE_MIN_OPACITY = 0.85f
 
-        /** A stick's zone is this many stick-diameters across. */
         private const val FLOAT_ZONE_FACTOR = 1.5f
 
-        /** Every button, ESC included, is drawn at this fraction of the chrome button size (times its own scale). */
         private const val BUTTON_SIZE_FACTOR = 0.8f
 
-        // Hidden controls are shown faintly in edit mode so they can be re-enabled.
         private const val EDIT_HIDDEN_OPACITY = 0.3f
 
-        // Resolution slider spans render scale floor..1.0 across its 0..100 range (the floor is 60%, or 30% unlocked).
         private val MIN_OPACITY = TouchControlManager.MIN_OPACITY
 
-        /** The slider bottoms out at MIN_OPACITY, not at invisible. */
         private fun progressToOpacity(progress: Int): Float =
             MIN_OPACITY + (progress / 100f) * (1f - MIN_OPACITY)
 

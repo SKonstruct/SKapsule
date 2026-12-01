@@ -4,27 +4,18 @@ import android.util.Log
 import java.io.File
 
 /**
- * Seeds default SK preferences on a fresh install.
- *
- * SK persists options via java.util.prefs in a node named "projectx" (confirmed by
- * reading the file SK itself writes). We pre-write a few keys before the JVM starts
- * so a clean install comes up sensibly:
- *  - compatibility_mode=true + render_quality=LOW: gl4es looks best here, and LOW
- *    also hides the character-shadow artifact.
- *  - cull_transients_prod=true: SK's own default for prod; keep it.
- *  - anonymous_logon=false: don't auto-enter Guest Mode, so the player can log in
- *    with a web account from the install instead of sitting through the Guest intro,
- *    logging out, then logging back in.
- *  - auto_target=false: the game starts with Auto Target on; here it starts off.
- * We only seed when the node's prefs.xml doesn't exist yet, so a returning player's
- * own choices are never overwritten.
+ * Seeded into java.util.prefs node "projectx" before the JVM starts, only when its prefs.xml does not exist, so a
+ * returning player's choices are never overwritten:
+ *  - compatibility_mode=true + render_quality=LOW: gl4es looks best, and LOW hides the character-shadow artifact.
+ *  - cull_transients_prod=true: SK's own prod default.
+ *  - anonymous_logon=false: skip Guest Mode so a web account can log in straight away.
+ *  - auto_target=false: the game starts with Auto Target on; here off.
  */
 object PrefsInstaller {
 
     private const val TAG = "PrefsInstaller"
 
-    // Exact format SK/java.util.prefs reads (matches what FileSystemPreferences
-    // writes, incl. its alphabetical-by-key ordering).
+    // Exact format java.util.prefs reads: what FileSystemPreferences writes, keys alphabetical.
     private val DEFAULT_PROJECTX_PREFS = """
         <?xml version="1.0" encoding="UTF-8" standalone="no"?>
         <!DOCTYPE map SYSTEM "http://java.sun.com/dtd/preferences.dtd">
@@ -38,12 +29,7 @@ object PrefsInstaller {
         </map>
     """.trimIndent() + "\n"
 
-    /**
-     * @param userPrefsRoot the java.util.prefs user-root node dir (the dir that
-     *   directly contains per-node subdirs like "projectx"). Must match
-     *   `-Djava.util.prefs.userRoot` in sklauncher.c plus the JDK's appended
-     *   `.java/.userPrefs` segment.
-     */
+    /** [userPrefsRoot] must match `-Djava.util.prefs.userRoot` in sklauncher.c plus the JDK's `.java/.userPrefs` segment. */
     fun seedDefaults(userPrefsRoot: File) {
         val prefsXml = File(userPrefsRoot, "projectx/prefs.xml")
         if (prefsXml.exists()) return // returning player — never clobber their settings

@@ -16,10 +16,9 @@ object ModsDownloader {
     private const val TAG = "ModsDownloader"
     private const val GITHUB_API_URL = "https://api.github.com/repos/SirDank/Spiral-Knights-Modpack/contents/mods"
 
-    /** Names this app downloaded last time, so a sync removes only what it put there itself. */
     private const val SYNCED_MANIFEST = ".modpack-synced"
 
-    /** A mod's file name: one path component, no traversal. The listing is remote data. */
+    /** One path component, no traversal: the listing is remote data. */
     internal fun isSafeModName(name: String): Boolean =
         name.isNotEmpty() && name != "." && name != ".." && '/' !in name && '\\' !in name && '\u0000' !in name
 
@@ -39,7 +38,6 @@ object ModsDownloader {
         val name: String,
         val downloadUrl: String,
         val sha: String,
-        /** The listing's byte size, or -1 when it did not say. */
         val size: Long = -1,
     )
 
@@ -47,16 +45,12 @@ object ModsDownloader {
 
     data class PackStatus(val state: PackState, val toDownload: Int, val toDelete: Int)
 
-    /** The last status found since the app started, so the launcher asks GitHub once per start. */
     @Volatile
     var lastStatus: PackStatus? = null
 
     /**
-     * What a sync would do, as SKradle decides it: the modpack counts as installed when any of its
-     * files is here; with a file to fetch or to drop it is an update, with none it is current, and
-     * with nothing installed yet it is "not installed". [isCurrent] says whether a local file matches
-     * the listing; [exists] whether a name is in the mods folder at all. Only names an earlier sync
-     * wrote are ever dropped (the folder also holds the player's own mods).
+     * As SKradle decides: the modpack is installed when any of its files is here; a file to fetch or drop means an update,
+     * none means current. Only names an earlier sync wrote are dropped (the folder also holds the player's own mods).
      */
     internal fun packStatus(
         remote: List<ModFile>,
@@ -76,10 +70,7 @@ object ModsDownloader {
         return PackStatus(state, toDownload, toDelete)
     }
 
-    /**
-     * Reads the modpack listing and compares it with [modsDir] without changing anything. A file whose
-     * size differs from the listing's is out of date without being read; only the others are hashed.
-     */
+    /** A file whose size differs is out of date without being read; only the others are hashed. */
     suspend fun checkStatus(modsDir: File): PackStatus = withContext(Dispatchers.IO) {
         val remote = fetchRemoteModsList()
         if (remote.isEmpty()) throw IOException("No mods found in the remote repository.")
@@ -117,8 +108,7 @@ object ModsDownloader {
 
         val remoteModsMap = remoteMods.associateBy { it.name }
 
-        // Remove mods the modpack has dropped, but only ones this app downloaded earlier: the player
-        // keeps their own mods in this folder too (Open Folder invites it).
+        // Only mods this app downloaded earlier: the player keeps their own in this folder too (Open Folder invites it).
         onProgress("Checking local files to remove…", 0, 0)
         val manifest = File(modsDir, SYNCED_MANIFEST)
         val previouslySynced = runCatching { manifest.readLines().filter { it.isNotBlank() }.toSet() }
@@ -159,7 +149,6 @@ object ModsDownloader {
 
         runCatching { manifest.writeText(remoteMods.joinToString("\n") { it.name }) }
             .onFailure { Log.w(TAG, "could not record the synced mods", it) }
-        // A failed download throws, so reaching here means every file now matches the listing.
         lastStatus = PackStatus(PackState.CURRENT, 0, 0)
         stats
     }
@@ -229,16 +218,14 @@ object ModsDownloader {
                 throw IOException("Server returned HTTP ${conn.responseCode} for $urlString")
             }
             destFile.parentFile?.mkdirs()
-            // Write to a temp file and rename, so an interrupted download can't leave a
-            // truncated jar in mods/ for the game to load.
+            // Temp file then rename: an interrupted download must not leave a truncated jar in mods/.
             val tmp = File(destFile.absolutePath + ".part")
             conn.inputStream.use { input ->
                 tmp.outputStream().use { output ->
                     input.copyTo(output)
                 }
             }
-            // The listing carries each file's git blob hash: a captive portal's page or a truncated
-            // transfer must not become a mod.
+            // Verified against the listing's git blob hash: a captive portal's page or truncated transfer must not become a mod.
             if (expectedSha.isNotEmpty() && calculateGitBlobSha(tmp) != expectedSha) {
                 tmp.delete()
                 throw IOException("${destFile.name} did not match its published hash")

@@ -24,7 +24,6 @@
 
 #include "skgfx.h"
 
-// Avoid pulling in jni.h for one define
 #ifndef JNI_VERSION_1_8
 #define JNI_VERSION_1_8 0x00010008
 #endif
@@ -38,7 +37,6 @@ static void diag_logf(const char *level, const char *fmt, ...) __attribute__((fo
 #define LOGE(...) do { __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__); \
                        diag_logf("E", __VA_ARGS__); } while (0)
 
-// --- shared state -------------------------------------------------------------
 
 static struct {
     ANativeWindow *window;
@@ -48,9 +46,8 @@ static struct {
     EGLSurface surface;
     int width, height;
     bool gl4es_initialized;
-    // Set when the window surface changes (first bring-up / Android resume) so SK's
-    // render thread re-binds it on its next frame — only that thread can make the
-    // EGL context current. Display+context outlive surface loss to keep GL resources.
+    // Set when the window surface changes (bring-up, resume) so SK's render thread, the only one that can make the EGL
+        // context current, rebinds it next frame. Display and context outlive surface loss to keep GL resources.
     atomic_int surface_dirty;
 } gfx = {
     .display = EGL_NO_DISPLAY,
@@ -58,15 +55,11 @@ static struct {
     .surface = EGL_NO_SURFACE,
 };
 
-// Serializes surface lifecycle (UI thread create/destroy) against the render
-// thread's bind/swap, so a background teardown can't free a surface mid-eglSwapBuffers.
+// Serializes surface create/destroy (UI thread) against the render thread's bind/swap: no surface freed mid-eglSwapBuffers.
 static pthread_mutex_t egl_lock = PTHREAD_MUTEX_INITIALIZER;
 
-// Signaled (under egl_lock) by egl_bring_up when a window surface becomes
-// available. Lets SK's render thread park in glfw_make_current_impl when it
-// reaches GL bring-up while the app is backgrounded (no surface) — e.g. when a
-// Steam login completes before the user tabs back — instead of starting up with
-// no EGL context. See egl_bring_up() (producer) and glfw_make_current_impl (consumer).
+// Signaled (under egl_lock) by egl_bring_up: lets the render thread park in glfw_make_current_impl when GL bring-up
+// happens while backgrounded (a Steam login finishing before the user tabs back) instead of starting with no EGL context.
 static pthread_cond_t egl_surface_ready = PTHREAD_COND_INITIALIZER;
 
 static struct {
@@ -87,10 +80,8 @@ static struct {
     int max_heap_mb;             // -Xmx, from the launcher's RAM setting; 0 = JVM default
 } jvm = { .started = ATOMIC_VAR_INIT(false) };
 
-// --- input event ring buffer --------------------------------------------------
-// Filled on the Android UI thread (NativeBridge JNI calls), drained on SK's
-// main loop thread (GLFW.glfwPollEvents -> nativeDrainInput). Each event is a
-// 4-int record [type, a, b, c]; the type codes mirror GLFW.java.
+// Filled on the UI thread, drained on SK's main thread (glfwPollEvents -> nativeDrainInput): 4-int records
+// [type, a, b, c], type codes as in GLFW.java.
 #define EV_CURSOR_POS   1
 #define EV_MOUSE_BUTTON 2
 #define EV_SCROLL       3
@@ -119,14 +110,9 @@ static void input_push(int32_t type, int32_t a, int32_t b, int32_t c) {
     pthread_mutex_unlock(&input_q.lock);
 }
 
-// --- gamepad state (polled, not queued) ---------------------------------------
-// SK reads this each frame via GLFW.glfwGetGamepadState. Android writes button/
-// axis changes from its UI thread. Values are already normalized to the GLFW
-// standard gamepad layout on the Android side (15 buttons, 6 axes; trigger axes
-// rest=-1..pressed=+1), so this is a dumb mailbox.
+// A dumb mailbox: Android writes values already in the GLFW standard layout (15 buttons, 6 axes, triggers -1..+1).
 #define GP_BUTTONS 15
 #define GP_AXES    6
-// Trigger axes rest at -1 (not 0) in the GLFW standard layout.
 #define GP_AXIS_LTRIGGER 4
 #define GP_AXIS_RTRIGGER 5
 static struct {
@@ -137,16 +123,12 @@ static struct {
     float  axes[GP_AXES];
 } gamepad = { .lock = PTHREAD_MUTEX_INITIALIZER };
 
-// SK should see a gamepad whenever either a physical pad or the touch overlay is
-// driving input — otherwise glfwGetGamepadState reports "no controller" and the
-// touch controls' button/axis writes are silently dropped.
+// SK sees a gamepad while a physical pad or the touch overlay drives input, else glfwGetGamepadState reports none and touch writes are dropped.
 static inline bool gamepad_active(void) {
     return atomic_load(&gamepad.present) || atomic_load(&gamepad.virtual_present);
 }
 
-// Reset to the GLFW resting state: all buttons up, sticks centered, triggers at
-// -1. Used on (dis)connect so a held input can't stick, and so a freshly enabled
-// virtual pad doesn't report half-pressed triggers (memset 0 == half pressed).
+// GLFW resting state (triggers at -1; memset 0 would read half pressed): on (dis)connect so held input cannot stick.
 static void gamepad_reset_state(void) {
     pthread_mutex_lock(&gamepad.lock);
     memset(gamepad.buttons, 0, sizeof gamepad.buttons);
@@ -156,7 +138,6 @@ static void gamepad_reset_state(void) {
     pthread_mutex_unlock(&gamepad.lock);
 }
 
-// --- EGL helpers --------------------------------------------------------------
 
 static const char *egl_err_str(EGLint e) {
     switch (e) {
@@ -179,10 +160,8 @@ static const char *egl_err_str(EGLint e) {
     }
 }
 
-// Brings up the EGL surface for the current window. Display + context are created
-// once and intentionally kept alive across surface loss (Android backgrounding) so
-// SK's GL resources survive; only the window surface is (re)created here. Runs on
-// the UI thread; SK's render thread binds the result via surface_dirty.
+// Display and context are created once and kept across surface loss (backgrounding) so GL resources survive; only the
+// window surface is rebuilt here, on the UI thread, and the render thread binds it via surface_dirty.
 static bool egl_bring_up(void) {
     if (!gfx.window) { LOGE("egl_bring_up: no ANativeWindow"); return false; }
 
@@ -228,11 +207,8 @@ static bool egl_bring_up(void) {
     if (gfx.surface == EGL_NO_SURFACE) {
         EGLint native_visual_id = 0;
         eglGetConfigAttrib(gfx.display, gfx.config, EGL_NATIVE_VISUAL_ID, &native_visual_id);
-        // Size the buffer explicitly to the render size (== what SK is told via
-        // glfw_get_surface_size) so the resolution slider's smaller buffer is honored
-        // and the compositor upscales it to the view. Passing 0,0 would reset to the
-        // window's default (full view size) and defeat the slider. Falls back to the
-        // window default only if we somehow have no size yet.
+        // Sized to the render size SK is told, so the resolution slider's smaller buffer is honoured and the compositor upscales;
+                // 0,0 would reset to the full view and defeat it. Window default only if there is no size yet.
         ANativeWindow_setBuffersGeometry(gfx.window, gfx.width > 0 ? gfx.width : 0,
                                          gfx.height > 0 ? gfx.height : 0, native_visual_id);
 
@@ -242,8 +218,7 @@ static bool egl_bring_up(void) {
         }
     }
 
-    // Hand the (new) surface to SK's render thread to make current on its next frame,
-    // and wake any render thread parked in glfw_make_current_impl waiting for it.
+    // Hand the surface to the render thread and wake one parked in glfw_make_current_impl.
     atomic_store(&gfx.surface_dirty, 1);
     pthread_cond_broadcast(&egl_surface_ready);
     ok = true;
@@ -257,9 +232,8 @@ static bool egl_make_current_on_caller_thread(void) {
         LOGE("eglMakeCurrent (caller thread) failed: %s", egl_err_str(eglGetError()));
         return false;
     }
-    // SK calls glfwMakeContextCurrent several times at startup (and we bind twice per
-    // call around gl4es bring-up), so log the make-current banner + invariant GL identity
-    // only once. Multitask-resume re-binds are logged separately (render_thread_rebind_if_dirty).
+    // glfwMakeContextCurrent runs several times at startup (we bind twice per call around gl4es bring-up): log the banner
+        // once. Resume re-binds are logged in render_thread_rebind_if_dirty.
     static bool logged_once = false;
     if (!logged_once) {
         logged_once = true;
@@ -272,12 +246,8 @@ static bool egl_make_current_on_caller_thread(void) {
     return true;
 }
 
-// Releases only the window surface on backgrounding (Android destroys the native
-// window). The EGLDisplay/EGLContext (and gl4es state) are intentionally KEPT so
-// SK's GL resources survive; on resume egl_bring_up() makes a fresh surface against
-// the same context. eglDestroySurface is deferred by EGL if the surface is still
-// current on the render thread; the EGLSurface holds its own window ref, so we
-// destroy it before dropping ours.
+// Only the window surface goes on backgrounding; display, context and gl4es state are kept for resume. eglDestroySurface
+// is deferred while current on the render thread; the surface holds its own window ref, so destroy it before dropping ours.
 static void egl_release_surface(void) {
     pthread_mutex_lock(&egl_lock);
     if (gfx.display != EGL_NO_DISPLAY && gfx.surface != EGL_NO_SURFACE) {
@@ -292,12 +262,8 @@ static void egl_release_surface(void) {
     pthread_mutex_unlock(&egl_lock);
 }
 
-// Drops just the EGL window surface, keeping the ANativeWindow and EGLContext, so
-// egl_bring_up() can rebuild a surface at the window's new buffer geometry. Used for
-// the resolution slider (SurfaceHolder.setFixedSize): the buffer shrinks but the
-// existing EGLSurface would keep the old size, so SK's smaller viewport renders into
-// a corner of the old surface. The render thread rebinds the fresh surface via the
-// same surface_dirty path as a background/resume.
+// For the resolution slider (setFixedSize): the old EGLSurface keeps its size, so SK's smaller viewport would render into
+// a corner. The render thread rebinds via surface_dirty, as on resume.
 static void egl_release_surface_keep_window(void) {
     pthread_mutex_lock(&egl_lock);
     if (gfx.display != EGL_NO_DISPLAY && gfx.surface != EGL_NO_SURFACE) {
@@ -307,8 +273,7 @@ static void egl_release_surface_keep_window(void) {
     pthread_mutex_unlock(&egl_lock);
 }
 
-// Called on SK's render thread (the only thread that may make the context current).
-// When the surface changed (first bring-up or resume), bind it before rendering.
+// Render thread only (the only one that may make the context current): binds a changed surface before rendering.
 static void render_thread_rebind_if_dirty(void) {
     if (!atomic_exchange(&gfx.surface_dirty, 0)) return;
     pthread_mutex_lock(&egl_lock);
@@ -323,11 +288,9 @@ static void render_thread_rebind_if_dirty(void) {
     pthread_mutex_unlock(&egl_lock);
 }
 
-// --- graphics pass (skgfx.c) ----------------------------------------------------
 
 static void *g_gl4es_handle;
 
-// The size of the surface the game really draws on (the window, not the game's idea of it).
 static bool egl_surface_size(int *w, int *h) {
     EGLint sw = 0, sh = 0;
     if (gfx.display == EGL_NO_DISPLAY || gfx.surface == EGL_NO_SURFACE) return false;
@@ -341,8 +304,7 @@ static bool egl_surface_size(int *w, int *h) {
 // What the game was last told its window size is, packed w<<32|h; 0 until it first asks.
 static _Atomic uint64_t told_size;
 
-// The native window's size as the launcher last said it. Used while the offscreen path is wanted,
-// because the surface itself changes size a moment after the settings do.
+// The window size as the launcher last said it: used while offscreen is wanted, as the surface itself resizes a moment later.
 static _Atomic int native_w, native_h;
 
 static void believed_size(int *w, int *h) {
@@ -355,8 +317,7 @@ static void believed_size(int *w, int *h) {
     skgfx_believed_size(nw, nh, w, h);
 }
 
-// The game only learns its size when it asks (glfwCreateWindow) or is told. A later change, from the
-// resolution slider, the graphics settings or a resized window, is told as a framebuffer-size event.
+// The game learns its size when it asks (glfwCreateWindow) or is told; later changes arrive as a framebuffer-size event.
 static void push_size_if_changed(void) {
     uint64_t old = atomic_load(&told_size);
     if (old == 0) return;  // not asked yet: its first question gets the current answer
@@ -368,8 +329,7 @@ static void push_size_if_changed(void) {
     }
 }
 
-// Once gl4es is up (render thread, egl_lock held, context current): set the pass up and, if the
-// settings ask for it, start drawing the game offscreen before its first frame.
+// Render thread, egl_lock held, context current: sets the pass up, drawing offscreen before the first frame if asked.
 static void skgfx_start_once(void) {
     static bool done;
     int w, h;
@@ -378,12 +338,10 @@ static void skgfx_start_once(void) {
     if (skgfx_init(g_gl4es_handle) && egl_surface_size(&w, &h)) skgfx_after_swap(0, w, h);
 }
 
-// --- gl4es activation ---------------------------------------------------------
 
 static void gl4es_bring_up_once(void) {
     if (gfx.gl4es_initialized) return;
 
-    // GL4ES envvars
     setenv("LIBGL_NOBANNER",       "1", 0);
 
     void *gl4es = dlopen("libgl4es.so", RTLD_NOW | RTLD_GLOBAL);
@@ -406,7 +364,6 @@ static void gl4es_bring_up_once(void) {
     gfx.gl4es_initialized = true;
 }
 
-// --- JVM bootstrap (pthread) --------------------------------------------------
 
 typedef jint (JNICALL *JNI_CreateJavaVM_t)(JavaVM **, void **, void *);
 
@@ -414,17 +371,14 @@ JNIEXPORT void JNICALL
 Java_com_skarm_launcher_bootstrap_SkBootstrap_registerGlfwNatives(JNIEnv *env, jclass thiz,
                                                                   jclass glfwClass);
 
-// Prevent stdout/err from getting sent into the abyss
 typedef struct {
     int read_fd;
     int level;
     const char *tag;
 } pump_arg_t;
 
-// --- persisted diagnostics ----------------------------------------------------
-// What the game prints, and every JVM exit or abort, is also appended to
-// <files>/diag/game-stdio.log (rotated at 1 MB to game-stdio.old.log). Android's log ring
-// buffer rotates in minutes, so a crash an hour into a session used to leave nothing to share.
+// Game output and every JVM exit or abort also go to <files>/diag/game-stdio.log (1 MB rotation): logcat rotates in
+// minutes, so an hour-old crash used to leave nothing to share.
 static char diag_dir[1100];
 static pthread_mutex_t diag_lock = PTHREAD_MUTEX_INITIALIZER;
 static int diag_fd = -1;
@@ -475,19 +429,15 @@ static void diag_logf(const char *level, const char *fmt, ...) {
     diag_write(tag, line);
 }
 
-// The pipes behind the stdout/stderr pumps, so the exit hook can let them drain.
 static int stdio_read_fds[2] = { -1, -1 };
 
-// HotSpot's "exit" and "abort" hooks. exit() is expected to end the process. The libc exit()
-// this replaces ran static destructors while Android's HWUI threads were still alive, which
-// aborts with "pthread_mutex_lock called on a destroyed mutex" and shows up as a crash every
-// time the game quit.
+// HotSpot's exit/abort hooks. The libc exit() they replace ran static destructors while HWUI threads were alive, aborting
+// with "pthread_mutex_lock called on a destroyed mutex" on every quit.
 static void JNICALL jvm_exit_hook(jint code) {
     char m[64];
     snprintf(m, sizeof m, "JVM exit(%d)", (int)code);
     LOGW("%s", m);
-    // The pumps copy the game's last words (a fatal exception's trace) to the log
-    // asynchronously, and _exit would drop whatever they have not read yet.
+    // The pumps copy the last words (a fatal trace) asynchronously; _exit would drop what they have not read.
     for (int waited = 0; waited < 200; waited += 10) {
         int pending = 0;
         for (int i = 0; i < 2; i++) {
@@ -509,10 +459,8 @@ static void JNICALL jvm_abort_hook(void) {
     __android_log_write(ANDROID_LOG_ERROR, LOG_TAG, "JVM abort (see hs_err_pid*.log in files/diag)");
 }
 
-// Known-benign third-party noise dropped from sk-stdout/sk-stderr. We can't silence
-// these at the source (closed SK jar, binary getdown-pro.jar, the LWJGL fork's Pojav
-// hook), so we filter the redirect instead. Substring match; keep patterns specific so
-// real errors still get through. See docs/current-status CONFIRMED BENIGN LOG NOISE.
+// Known-benign third-party noise dropped from sk-stdout/sk-stderr (closed SK jar, binary getdown-pro, the LWJGL fork's
+// Pojav hook: unsilenceable at the source). Substring match; keep patterns specific so real errors pass.
 static const char *const BENIGN_NOISE[] = {
     "no pojavexec in java.library.path",            // LWJGL fork Pojav hook; load fails, MemoryUtil fine after
     "Unable to parse VM version",                   // getdown regex rejects '25.0.3-internal', proceeds anyway
@@ -547,11 +495,9 @@ static void *stdio_pump(void *arg) {
                 line[line_len] = '\0';
                 if (line_len > 0) {
                     if (line_is_benign(line)) {
-                        // Drop it; if it's the pojavexec error, also drop the indented
-                        // stack frames that follow (until the next non-frame line).
+                        // Drop it; for the pojavexec error also drop the indented frames after it.
                         dropping_stack = strstr(line, "no pojavexec") != NULL;
                     } else if (dropping_stack && line[0] == '\t') {
-                        // skip "\tat ..." frame belonging to the suppressed benign error
                     } else {
                         dropping_stack = false;
                         __android_log_write(p->level, p->tag, line);
@@ -674,8 +620,7 @@ static void log_pending_exception(JNIEnv *env, const char *prefix) {
         LOGE("%s: <toString() unavailable>", prefix);
     }
     (*env)->DeleteLocalRef(env, thr_class);
-    // JNI turns a ClassNotFoundException into a NoClassDefFoundError and keeps the real
-    // reason (an unreadable jar, say) only as the cause, so walk it.
+    // JNI turns ClassNotFoundException into NoClassDefFoundError and keeps the real reason (an unreadable jar) as the cause: walk it.
     jclass throwable = (*env)->FindClass(env, "java/lang/Throwable");
     jmethodID get_cause = throwable ? (*env)->GetMethodID(env, throwable, "getCause",
                                                           "()Ljava/lang/Throwable;") : NULL;
@@ -704,14 +649,9 @@ static void log_pending_exception(JNIEnv *env, const char *prefix) {
     (*env)->DeleteLocalRef(env, t);
 }
 
-// --- cross-VM bridge: HotSpot/native -> Android (ART) NativeBridge -----------
-// The embedded JRE (HotSpot) and Android's ART are two separate JavaVMs sharing
-// this process. Boot-overlay status (getdown, Steam auth) and the first-frame
-// signal originate on HotSpot threads but must reach NativeBridge, an ART class.
-// libsklauncher.so is loaded by ART (System.loadLibrary in NativeBridge), so
-// JNI_OnLoad hands us the ART VM; we cache NativeBridge's static methods there
-// (FindClass resolves against the app classloader at that point), then invoke
-// them from HotSpot threads after attaching them to the ART VM.
+// HotSpot (embedded JRE) and ART are two JavaVMs in one process. Boot status and the first-frame signal start on HotSpot
+// threads but must reach NativeBridge, an ART class: JNI_OnLoad (System.loadLibrary in NativeBridge) hands us the ART VM,
+// we cache NativeBridge's static methods, then call them from HotSpot threads attached to ART.
 static JavaVM   *g_art_vm;
 static jclass    g_nb_cls;            // NativeBridge, global ref
 static jmethodID g_nb_launch_status;  // onLaunchStatus(Ljava/lang/String;)V
@@ -765,10 +705,8 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
-// ART aborts the process ("Native thread exited without calling DetachCurrentThread") when a
-// thread it knows about exits, so every thread art_env() attaches is detached again by this
-// thread-exit destructor. Short-lived HotSpot threads reach here too (the Steam callback pump
-// shows the sign-in QR and is shut down afterwards).
+// ART aborts when a thread it knows exits without DetachCurrentThread, so every art_env()-attached thread is detached by
+// this thread-exit destructor (short-lived HotSpot threads reach here too, e.g. the Steam callback pump).
 static pthread_key_t g_art_detach_key;
 static pthread_once_t g_art_detach_once = PTHREAD_ONCE_INIT;
 
@@ -781,7 +719,6 @@ static void art_detach_key_init(void) {
     pthread_key_create(&g_art_detach_key, art_detach_thread);
 }
 
-// ART JNIEnv for the calling thread, attaching if needed.
 static JNIEnv *art_env(void) {
     if (!g_art_vm) return NULL;
     JNIEnv *env = NULL;
@@ -805,8 +742,7 @@ static void art_launch_status(const char *msg) {
     (*env)->DeleteLocalRef(env, s);
 }
 
-// The JVM thread gave up before the game started. Without this the boot overlay just sat on
-// "Starting Java runtime" forever, because nothing else tells the UI the thread has ended.
+// The JVM thread gave up before the game started: nothing else tells the UI, so the overlay sat on "Starting Java runtime".
 static void art_boot_failed(const char *msg) {
     JNIEnv *env = art_env();
     if (!env || !g_nb_cls || !g_nb_boot_failed) return;
@@ -837,30 +773,25 @@ static void art_keep_alive(jboolean active) {
     if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
 }
 
-// HotSpot-registered native: SkBootstrap.nativeCombatState(int): 0 not in a level, 1 in a level, -1 hook unavailable.
 static void JNICALL sk_native_combat_state(JNIEnv *env, jclass thiz, jint state) {
     (void)env; (void)thiz;
     art_combat_state(state);
 }
 
-// HotSpot-registered native: SkBootstrap.nativeSteamKeepAlive(boolean) toggles
-// the ART foreground service that keeps :game alive during Steam sign-in.
+// SkBootstrap.nativeSteamKeepAlive: toggles the foreground service that keeps :game alive during Steam sign-in.
 static void JNICALL sk_native_steam_keep_alive(JNIEnv *env, jclass thiz, jboolean active) {
     (void)env; (void)thiz;
     art_keep_alive(active);
 }
 
-// HotSpot-registered native: SkBootstrap.nativeLaunchStatus(String) forwards
-// getdown's StatusDisplay text to the ART boot overlay. Receives a HotSpot env.
+// SkBootstrap.nativeLaunchStatus: forwards getdown's status text to the ART boot overlay.
 static void JNICALL sk_native_launch_status(JNIEnv *env, jclass thiz, jstring msg) {
     const char *c = msg ? (*env)->GetStringUTFChars(env, msg, NULL) : NULL;
     art_launch_status(c ? c : "");
     if (c) (*env)->ReleaseStringUTFChars(env, msg, c);
 }
 
-// HotSpot-registered native: SkBootstrap.nativeBootFailed(String) tells the ART UI the game cannot
-// start (getdown stalled or stopped, SK's main threw), so it shows the reason instead of the last
-// getdown status.
+// SkBootstrap.nativeBootFailed: the game cannot start (getdown stalled or stopped, SK's main threw): show the reason.
 static void JNICALL sk_native_boot_failed(JNIEnv *env, jclass thiz, jstring msg) {
     (void)thiz;
     const char *c = msg ? (*env)->GetStringUTFChars(env, msg, NULL) : NULL;
@@ -877,10 +808,8 @@ static jstring art_string_from_hs(JNIEnv *hs_env, JNIEnv *art, jstring hs_str) {
     return out;
 }
 
-// HotSpot-registered natives behind SkBootstrap.nativeShowSignIn / nativeHideSignIn /
-// nativeSignInCancelled. frenchpress's login thread shows the Steam sign-in QR on the ART UI,
-// then polls for the user's Cancel; none of them block. The calling HotSpot thread is attached
-// to ART via art_env().
+// Behind SkBootstrap.nativeShowSignIn/HideSignIn/SignInCancelled: frenchpress's login thread shows the QR on the ART UI and
+// polls for Cancel; none block. The HotSpot thread is attached to ART via art_env().
 static void JNICALL sk_native_show_sign_in(JNIEnv *env, jclass thiz, jstring url, jstring modules) {
     (void)thiz;
     JNIEnv *art = art_env();
@@ -910,9 +839,7 @@ static jboolean JNICALL sk_native_sign_in_cancelled(JNIEnv *env, jclass thiz) {
     return r;
 }
 
-// The username/password sign-in, behind SkBootstrap.nativeShowSignInForm / nativeSignInPasswordRequested /
-// nativeTakeSignInCredentials / nativeTakeSignInGuardCode. Same shape as the QR natives above: none of
-// them blocks, and an ART-side failure reads as "nothing" so the QR code still works.
+// The password natives, same shape as the QR ones: none block, and an ART-side failure reads as "nothing" so QR still works.
 static void JNICALL sk_native_show_sign_in_form(JNIEnv *env, jclass thiz, jstring kind, jstring detail,
                                                 jboolean retry) {
     (void)thiz;
@@ -936,7 +863,6 @@ static jboolean JNICALL sk_native_sign_in_password_requested(JNIEnv *env, jclass
     return r;
 }
 
-// Calls a no-arg ART static that returns String and hands the text to HotSpot, or NULL for none.
 static jstring take_art_string(JNIEnv *hs_env, jmethodID method) {
     JNIEnv *art = art_env();
     if (!art || !g_nb_cls || !method) return NULL;
@@ -968,23 +894,17 @@ static void *jvm_thread_main(void *arg) {
     redirect_stdio_to_log();
     LOGI("JVM thread: home=%s tid=%ld", jvm.jre_home, (long)pthread_self());
 
-    // Export the native search path so (a) jspawnhelper, exec'd as a standalone
-    // binary, can resolve its NEEDED libc++_shared.so from the app's
-    // nativeLibraryDir, and (b) cacio's CTCScreen.<clinit> getenv("LD_LIBRARY_PATH")
-    // is non-null (else it NPEs probing for the unused libpojavexec_awt.so).
-    // lib_path already carries jre25/lib:lwjgl/lib:<nativeLibraryDir> from Kotlin.
+    // jspawnhelper (exec'd standalone) needs libc++_shared.so from nativeLibraryDir, and cacio's CTCScreen clinit NPEs without a
+        // non-null getenv("LD_LIBRARY_PATH") (it probes for the unused libpojavexec_awt.so). lib_path carries jre25/lib:lwjgl/lib:nativeLibraryDir.
     setenv("LD_LIBRARY_PATH", jvm.lib_path, 1);
 
-    // frenchpress (Steam-login shim) env. Must be set before JNI_CreateJavaVM so
-    // System.getenv sees it. CRED_FILE points the FileCredentialStore at our user.home.
+    // Before JNI_CreateJavaVM so System.getenv sees it. CRED_FILE points FileCredentialStore at our user.home.
     if (jvm.cred_file[0])  setenv("FRENCHPRESS_CRED_FILE",  jvm.cred_file,  1);
-    // A saved web account: SkBootstrap hands these to SK's main() as its username/password.
     if (jvm.web_user[0] && jvm.web_pass[0]) {
         setenv("SK_WEB_USER", jvm.web_user, 1);
         setenv("SK_WEB_PASS", jvm.web_pass, 1);
     }
 
-    // Prepend bin dir to PATH so SK's Runtime.exec() calls resolve what we expect.
     if (jvm.bin_dir[0]) {
         const char *old_path = getenv("PATH");
         char new_path[2048];
@@ -1056,30 +976,24 @@ static void *jvm_thread_main(void *arg) {
     snprintf(opt_crucibledir, sizeof opt_crucibledir, "-Dcrucible.dir=%s/sk/crucible", jvm.app_files);
     // Redirect Linux-style /tmp to writable for Android to fix font loading
     snprintf(opt_tmpdir,      sizeof opt_tmpdir,      "-Djava.io.tmpdir=%s/sk/tmp",    jvm.app_files);
-    // Writable HOME (outside the getdown-managed sk/ tree so updates never wipe it).
-    // Without a writable user.home + prefs roots, java.util.prefs FileSystemPreferences
-    // can't create/lock its dir -> the recurring "Could not lock User prefs" warnings
-    // and SK's settings (clyde ResourceUtil._prefs) never persist. user.home also backs
-    // frenchpress's Steam creds path (user.home/.local/share/frenchpress/steam.creds).
-    // Dirs are pre-created in Kotlin (GameActivity) to match these paths.
+    // Writable HOME outside the getdown-managed sk/ tree, so updates never wipe it. Without writable user.home and prefs roots
+        // FileSystemPreferences cannot lock ("Could not lock User prefs") and SK's settings never persist; user.home also backs
+        // frenchpress's creds path. GameActivity pre-creates these dirs.
     snprintf(opt_userhome,   sizeof opt_userhome,   "-Duser.home=%s/home",                       jvm.app_files);
     snprintf(opt_prefs_user, sizeof opt_prefs_user, "-Djava.util.prefs.userRoot=%s/home/.userPrefs",   jvm.app_files);
     snprintf(opt_prefs_sys,  sizeof opt_prefs_sys,  "-Djava.util.prefs.systemRoot=%s/home/.systemPrefs", jvm.app_files);
-    // A fatal JVM error writes its report here (it used to be suppressed, so a native crash left
-    // nothing), and one line per GC lets a long session's memory behaviour be read afterwards.
+    // A fatal JVM error report goes here (once suppressed, native crashes left nothing); one line per GC shows memory behaviour.
     snprintf(opt_errfile, sizeof opt_errfile, "-XX:ErrorFile=%s/hs_err_pid%%p.log", diag_dir);
     snprintf(opt_gclog,   sizeof opt_gclog,   "-Xlog:gc:file=%s/gc.log:time,uptime:filecount=2,filesize=512k", diag_dir);
 
-    // frenchpress Steam-login shim (optional): jar prepended to SK's classpath via
-    // SkBootstrap (-Dfrenchpress.jar) so its froth/SteamAPI classes shadow projectx's.
+    // Optional: prepended to SK's classpath via SkBootstrap so its froth/SteamAPI shadows projectx's.
     bool frenchpress = jvm.frenchpress_jar[0] != '\0';
     char opt_fp_jar[1100];
     if (frenchpress) {
         snprintf(opt_fp_jar, sizeof opt_fp_jar, "-Dfrenchpress.jar=%s", jvm.frenchpress_jar);
     }
 
-    // caciocavallo AWT bridge (optional): non-headless toolkit so SK's cursor/
-    // dialog/clipboard AWT calls work without X11. Enabled when cacio_dir is set.
+    // Optional (cacio_dir): a non-headless toolkit so cursor, dialog and clipboard AWT calls work without X11.
     bool cacio = jvm.cacio_dir[0] != '\0';
     char opt_cacio_bootcp[2400];
     char opt_cacio_agent[1200];
@@ -1106,20 +1020,18 @@ static void *jvm_thread_main(void *arg) {
         } \
     } while (0)
 
-    // Heap: the launcher's RAM setting. Without it the JVM sizes off total device RAM,
-    // which on a phone commits far more than SK's ~300MB live set ever needs.
+    // The launcher's RAM setting: else the JVM sizes off device RAM and commits far more than SK's ~300MB live set needs.
     char opt_xmx[32] = {0};
     if (jvm.max_heap_mb > 0) {
         snprintf(opt_xmx, sizeof opt_xmx, "-Xmx%dM", jvm.max_heap_mb);
         ADD_OPT("-Xms128M");
         ADD_OPT(opt_xmx);
     }
-    // KnightLauncher's recommended game settings (its "Load recommended settings"). The collector
-    // is left to the JVM, which picks G1 here: the same one KnightLauncher recommends.
-    // DisableExplicitGC: SK's own System.gc() calls would each be a stop-the-world pause.
+    // KnightLauncher's recommended settings; the collector is left to the JVM (G1 here, as it recommends). DisableExplicitGC:
+        // SK's System.gc() would each be a stop-the-world pause.
     ADD_OPT("-XX:+DisableExplicitGC");
-    // SK holds textures and models behind soft references, and the default (1000 ms per MB of
-    // free heap) retains them far too long for a phone. KnightLauncher passes this always.
+    // SK keeps textures and models behind soft references; the default (1000 ms per free MB) retains them far too long on a
+        // phone. KnightLauncher always passes this.
     ADD_OPT("-XX:SoftRefLRUPolicyMSPerMB=10");
 
     ADD_OPT(opt_home);
@@ -1133,22 +1045,17 @@ static void *jvm_thread_main(void *arg) {
     ADD_OPT(opt_prefs_user);
     ADD_OPT(opt_prefs_sys);
     ADD_OPT("-Dorg.lwjgl.util.NoChecks=true");
-    // disable_steam_api is misleadingly named: it only stops froth-foamy from loading
-    // the native libsteam_api.so (which we never ship on Android) — froth still issues
-    // its Steam calls and falls back gracefully. Kept ALWAYS; frenchpress's shimmed
-    // SteamAPI.init() runs regardless and drives login via JavaSteam.
+    // Misnamed: it only stops froth-foamy loading the native libsteam_api.so (never shipped here); froth still issues its Steam
+        // calls and falls back. Always set: frenchpress's shimmed SteamAPI.init() runs regardless and drives login via JavaSteam.
     ADD_OPT("-Dcom.threerings.froth.disable_steam_api=true");
     if (frenchpress) {
         ADD_OPT(opt_fp_jar);
-        // Force our native bridge prompt: the Steam sign-in QR is shown by an Android
-        // dialog (NativeBridge -> GameActivity). This shadows SwingCredentialPrompt,
-        // which would otherwise be chosen on the non-headless cacio AWT and render
-        // into an invisible buffer.
+        // Forces the native bridge prompt (the QR is an Android dialog); SwingCredentialPrompt would otherwise be chosen on the
+                // non-headless cacio AWT and render into an invisible buffer.
         ADD_OPT("-Dfrenchpress.credentialPrompt=com.skarm.launcher.bootstrap.NativeBridgePrompt");
     }
     ADD_OPT("-Dno_log_redir=true");
-    // Re-drives getdown's resource unpack from unpacked.dat rather than depending on the
-    // one-time side effect at install; without it a wiped sk/rsrc is never repopulated.
+    // Re-drives getdown's unpack from unpacked.dat instead of relying on the install-time side effect: a wiped sk/rsrc stays empty otherwise.
     ADD_OPT("-Dcheck_unpacked=true");
     ADD_OPT("-Dsilent=launch");
     ADD_OPT("--add-opens=java.base/java.lang=ALL-UNNAMED");
@@ -1167,7 +1074,6 @@ static void *jvm_thread_main(void *arg) {
         ADD_OPT(opt_cacio_screensize);
         ADD_OPT("-Dcacio.font.fontmanager=sun.awt.X11FontManager");
         ADD_OPT("-Dcacio.font.fontscaler=sun.font.FreetypeFontScaler");
-        // java.desktop internals cacio reflects into (from the cacio pom argLine).
         ADD_OPT("--add-exports=java.desktop/java.awt=ALL-UNNAMED");
         ADD_OPT("--add-exports=java.desktop/java.awt.peer=ALL-UNNAMED");
         ADD_OPT("--add-exports=java.desktop/sun.awt=ALL-UNNAMED");
@@ -1181,14 +1087,11 @@ static void *jvm_thread_main(void *arg) {
         ADD_OPT("--add-opens=java.desktop/java.awt=ALL-UNNAMED");
         ADD_OPT("--add-opens=java.desktop/sun.java2d=ALL-UNNAMED");
         ADD_OPT("--add-opens=java.base/java.lang.reflect=ALL-UNNAMED");
-        // cacio FontManagerUtil setAccessible's sun.font.FontManagerFactory.instance:
-        // needs opens (not just exports). (java.base/sun.security.action dropped: that
-        // package isn't in JRE 25, so the export warned and did nothing.)
+        // cacio's FontManagerUtil setAccessible's sun.font.FontManagerFactory.instance: needs opens, not just exports.
         ADD_OPT("--add-opens=java.desktop/sun.font=ALL-UNNAMED");
         LOGI("cacio AWT bridge enabled (dir=%s)", jvm.cacio_dir);
     }
     #undef ADD_OPT
-    // Hooks carry their function in extraInfo, which ADD_OPT leaves NULL.
     if (nopt + 2 <= (int)(sizeof options / sizeof options[0])) {
         options[nopt].optionString = "exit";
         options[nopt].extraInfo = (void *)jvm_exit_hook;
@@ -1218,10 +1121,8 @@ static void *jvm_thread_main(void *arg) {
     }
     LOGI("JVM thread: JNI_CreateJavaVM OK");
 
-    // Force Java to snapshot the environment (ProcessEnvironment) before the C-level copy is
-    // unset below; frenchpress reads the credentials from that snapshot. Unsetting only keeps
-    // them out of anything the process starts natively. Java's snapshot, and so any Runtime.exec
-    // child and any mod code, can still read them for the life of the JVM.
+    // Snapshot the environment in Java (frenchpress reads credentials from it) before the C copy is unset, which only keeps
+        // them from natively started processes: Runtime.exec children and mod code can still read the snapshot.
     {
         jclass system_class = (*env)->FindClass(env, "java/lang/System");
         if (system_class) {
@@ -1232,12 +1133,10 @@ static void *jvm_thread_main(void *arg) {
             (*env)->DeleteLocalRef(env, system_class);
         }
 
-        // Securely unset env vars
         unsetenv("FRENCHPRESS_CRED_FILE");
         unsetenv("SK_WEB_USER");
         unsetenv("SK_WEB_PASS");
 
-        // Scrub the global struct buffers to prevent memory snooping
         memset(jvm.cred_file, 0, sizeof(jvm.cred_file));
         memset(jvm.web_user, 0, sizeof(jvm.web_user));
         memset(jvm.web_pass, 0, sizeof(jvm.web_pass));
@@ -1280,8 +1179,7 @@ static void *jvm_thread_main(void *arg) {
             } else {
                 LOGI("RegisterNatives on SkBootstrap OK");
             }
-            // Alone, because RegisterNatives stops at a method the jar lacks: a sk-bootstrap.jar without the combat
-            // hook must lose only the combat buttons' signal, never the sign-in natives above.
+            // Alone: RegisterNatives stops at a method the jar lacks, so a sk-bootstrap.jar without the combat hook loses only that signal.
             JNINativeMethod combat[] = {
                 { "nativeCombatState", "(I)V", (void *)sk_native_combat_state },
             };
@@ -1368,7 +1266,6 @@ static void *jvm_thread_main(void *arg) {
     }
 
 done:
-    // Leave the VM running for possible multitasking
     return NULL;
 }
 
@@ -1414,18 +1311,14 @@ static void JNICALL glfw_make_current_impl(JNIEnv *env, jclass thiz, jlong windo
              (long)pthread_self(), (long long)(unsigned long long)window);
     }
     pthread_mutex_lock(&egl_lock);
-    // Surface gate: if SK reached GL bring-up while the app is backgrounded (e.g.
-    // a Steam login finished before the user tabbed back), park here until
-    // egl_bring_up signals egl_surface_ready, rather than starting up context-less.
-    // pthread_cond_wait atomically drops egl_lock while parked, so the UI thread's
-    // onSurfaceCreated/Changed -> egl_bring_up can run and wake us.
+    // If GL bring-up happens while backgrounded, park until egl_bring_up signals egl_surface_ready rather than start without a
+        // context; pthread_cond_wait drops egl_lock so the UI thread's egl_bring_up can run.
     while (gfx.surface == EGL_NO_SURFACE) {
         pthread_cond_wait(&egl_surface_ready, &egl_lock);
     }
     if (egl_make_current_on_caller_thread()) {
         gl4es_bring_up_once();
-        // gl4es does a validity test, then tears the EGL context down... so like,
-        // make sure we actually still have an EGL context to prevent render errors.
+        // gl4es does a validity test and tears the EGL context down: make sure we still have one.
         egl_make_current_on_caller_thread();
         atomic_store(&gfx.surface_dirty, 0); // we just bound the current surface
         skgfx_start_once();
@@ -1445,7 +1338,6 @@ static jintArray JNICALL glfw_get_surface_size_impl(JNIEnv *env, jclass thiz) {
 }
 
 static void JNICALL glfw_swap_buffers_impl(JNIEnv *env, jclass thiz, jlong window) {
-    // Pick up a surface that changed while we were backgrounded (Android resume).
     render_thread_rebind_if_dirty();
     bool swapped = false;
     pthread_mutex_lock(&egl_lock);
@@ -1472,9 +1364,7 @@ static void JNICALL glfw_swap_buffers_impl(JNIEnv *env, jclass thiz, jlong windo
     pthread_mutex_unlock(&egl_lock);
     push_size_if_changed();
 
-    // First successful frame: tell the ART boot overlay to dismiss. One-shot; the
-    // overlay's own idempotency guard tolerates a stray repeat, but we gate here
-    // anyway so we don't attach/call ART every frame for the rest of the session.
+    // First frame: tell the ART overlay to dismiss, once, so we do not attach and call ART every frame.
     static atomic_bool first_frame_signaled = ATOMIC_VAR_INIT(false);
     if (swapped && !atomic_exchange(&first_frame_signaled, true)) {
         LOGI("first frame swapped; signaling boot-overlay dismissal");
@@ -1482,8 +1372,7 @@ static void JNICALL glfw_swap_buffers_impl(JNIEnv *env, jclass thiz, jlong windo
     }
 }
 
-// Drain up to (out.length/4) event records into the caller's int[]. Returns the
-// number of records written. Called from GLFW.glfwPollEvents on SK's main thread.
+// Drains up to out.length/4 records into the caller's int[]; returns how many. Called on SK's main thread.
 static jint JNICALL glfw_drain_input_impl(JNIEnv *env, jclass thiz, jintArray out) {
     if (!out) return 0;
     jsize cap = (*env)->GetArrayLength(env, out) / 4;
@@ -1513,8 +1402,7 @@ static jboolean JNICALL glfw_gamepad_present_impl(JNIEnv *env, jclass thiz) {
     return gamepad_active() ? JNI_TRUE : JNI_FALSE;
 }
 
-// Copy current gamepad state into the caller's byte[15] / float[6]. Returns
-// false (and touches nothing) if no gamepad is connected.
+// Into the caller's byte[15] / float[6]; false (nothing touched) if no gamepad is connected.
 static jboolean JNICALL glfw_get_gamepad_state_impl(JNIEnv *env, jclass thiz,
                                                     jbyteArray outButtons, jfloatArray outAxes) {
     if (!gamepad_active() || !outButtons || !outAxes) return JNI_FALSE;
@@ -1529,8 +1417,7 @@ static jboolean JNICALL glfw_get_gamepad_state_impl(JNIEnv *env, jclass thiz,
     return JNI_TRUE;
 }
 
-// The game's cursor art (GLFW.glfwSetCursor in the shim), RGBA with a hotspot, on its way to NativeBridge in ART,
-// which draws it. No pixels (width 0) means there is no cursor to draw. Runs on a HotSpot thread.
+// Cursor art (RGBA plus hotspot) from the shim's glfwSetCursor on its way to NativeBridge in ART; width 0 means none.
 static void glfw_set_cursor_impl(JNIEnv *env, jclass clazz, jint w, jint h, jbyteArray rgba, jint hx, jint hy) {
     JNIEnv *art = art_env();
     if (!art || !g_nb_cls || !g_nb_cursor_image) return;
@@ -1576,7 +1463,6 @@ Java_com_skarm_launcher_bootstrap_SkBootstrap_registerGlfwNatives(JNIEnv *env, j
     }
 }
 
-// --- JNI entries --------------------------------------------------------------
 
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_onSurfaceCreated(JNIEnv *env, jobject thiz, jobject surface) {
@@ -1598,9 +1484,7 @@ Java_com_skarm_launcher_NativeBridge_onSurfaceChanged(JNIEnv *env, jobject thiz,
     gfx.height = height;
     push_size_if_changed();
 
-    // A live buffer-size change (resolution slider -> setFixedSize) must rebuild the
-    // EGL surface so it matches the new geometry; otherwise SK renders its resized
-    // viewport into the stale, larger surface and the frame lands in a corner.
+    // A live buffer-size change (setFixedSize) must rebuild the EGL surface or the frame lands in a corner of the stale one.
     if (size_changed && gfx.surface != EGL_NO_SURFACE) {
         egl_release_surface_keep_window();
     }
@@ -1608,8 +1492,7 @@ Java_com_skarm_launcher_NativeBridge_onSurfaceChanged(JNIEnv *env, jobject thiz,
     if (!egl_bring_up()) return;
 }
 
-// The graphics settings (render scale, sharpening, Sharp HUD). Takes effect at the next frame; the
-// game is told its new size if that changes.
+// Takes effect next frame; the game is told its new size if it changes.
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_setGfxConfig(JNIEnv *env, jobject thiz, jboolean enabled,
                                                   jfloat scale, jfloat sharpen, jboolean hud,
@@ -1620,13 +1503,12 @@ Java_com_skarm_launcher_NativeBridge_setGfxConfig(JNIEnv *env, jobject thiz, jbo
     push_size_if_changed();
 }
 
-// The shader effects of the graphics pass: on or off. Set before setGfxConfig, which pushes the game's size.
+// Set before setGfxConfig, which pushes the game's size.
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_setGfxFx(JNIEnv *env, jobject thiz, jboolean on) {
     skgfx_set_fx(on);
 }
 
-// Frames the game has presented, for the FPS counter.
 JNIEXPORT jlong JNICALL
 Java_com_skarm_launcher_NativeBridge_frameCount(JNIEnv *env, jobject thiz) {
     return (jlong)skgfx_frames();
@@ -1638,8 +1520,7 @@ Java_com_skarm_launcher_NativeBridge_onSurfaceDestroyed(JNIEnv *env, jobject thi
     egl_release_surface();
 }
 
-// The saved web account, set before startJvm. Both or neither: a half login would only
-// prefill the game's dialog with something wrong.
+// Set before startJvm. Both or neither: a half login would prefill the game's dialog wrongly.
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_setWebLogin(JNIEnv *env, jobject thiz,
                                                  jstring user, jstring pass) {
@@ -1693,10 +1574,8 @@ Java_com_skarm_launcher_NativeBridge_startJvm(JNIEnv *env, jobject thiz,
     (*env)->ReleaseStringUTFChars(env, binDir,    bd);
 }
 
-// Touch -> mouse. action: 0=down, 1=move, 2=up. x,y in framebuffer pixels
-// (y-down, top-left origin), matching the EGL surface that SK renders into.
-// We always emit a cursor move so the button callback (which reads
-// glfwGetCursorPos) lands at the touch point, then the button on down/up.
+// action 0 down, 1 move, 2 up; x,y framebuffer pixels (y-down). A cursor move always goes first so the button callback
+// (reading glfwGetCursorPos) lands at the touch point.
 #define TOUCH_DOWN 0
 #define TOUCH_MOVE 1
 #define TOUCH_UP   2
@@ -1712,40 +1591,33 @@ Java_com_skarm_launcher_NativeBridge_onTouchEvent(JNIEnv *env, jobject thiz,
     }
 }
 
-/// One notch of the wheel. SK reads discrete ticks, not pixels.
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_onScroll(JNIEnv *env, jobject thiz, jint ticks) {
     if (ticks != 0) input_push(EV_SCROLL, ticks, 0, 0);
 }
 
-// --- gamepad: Android UI thread writes, SK main thread reads ------------------
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_onGamepadConnected(JNIEnv *env, jobject thiz,
                                                         jboolean connected) {
     bool was_active = gamepad_active();
     atomic_store(&gamepad.present, connected ? true : false);
     if (connected && !was_active) {
-        // Establish a clean resting state for the fresh pad. Without this the zero-init
-        // axes leave both triggers reading 50% pressed (they rest at -1, not 0) until the
-        // player physically pulls and releases each one.
+        // Fresh pad: zero-init axes would read both triggers 50% pressed (they rest at -1) until each is pulled and released.
         gamepad_reset_state();
     } else if (!gamepad_active()) {
-        // Reset only once no source is left driving the pad, so toggling one source
-        // doesn't wipe the other's held state.
+        // Only once no source drives the pad, so toggling one source does not wipe the other's held state.
         gamepad_reset_state();
     }
     LOGI("gamepad %s", connected ? "connected" : "disconnected");
 }
 
-// The on-screen touch controls act as a virtual controller: SK must treat the
-// pad as connected while they're enabled, even with no physical pad attached.
+// The touch controls are a virtual controller: SK treats the pad as connected while enabled.
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_onVirtualGamepadConnected(JNIEnv *env, jobject thiz,
                                                                jboolean connected) {
     bool was_active = gamepad_active();
     atomic_store(&gamepad.virtual_present, connected ? true : false);
     if (connected && !was_active) {
-        // Establish a clean resting state (triggers at -1) for the fresh pad.
         gamepad_reset_state();
     } else if (!gamepad_active()) {
         gamepad_reset_state();
@@ -1771,7 +1643,6 @@ Java_com_skarm_launcher_NativeBridge_onGamepadAxis(JNIEnv *env, jobject thiz,
     pthread_mutex_unlock(&gamepad.lock);
 }
 
-// --- keyboard: GLFW key transitions + typed characters -----------------------
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_onKeyEvent(JNIEnv *env, jobject thiz,
                                                 jint key, jint action, jint mods) {

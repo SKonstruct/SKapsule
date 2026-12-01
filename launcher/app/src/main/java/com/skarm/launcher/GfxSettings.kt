@@ -5,13 +5,10 @@ import java.io.File
 import java.util.Properties
 
 /**
- * The graphics settings next to the resolution slider (which lives in the touch layout): the FPS
- * counter, sharpening and Sharp HUD. The pure helpers decide what the game is told, so the game
- * surface and the input mapping agree with the native pass (cpp/skgfx.c: keep the formulas in step).
- *
- * They are set from the launcher's sidebar (main process) and from the in-game panel (`:game`).
- * SharedPreferences is cached per process, so one side would overwrite the other's change with a
- * stale copy; a small file read fresh on every call and replaced atomically has no such cache.
+ * FPS counter, sharpening and Sharp HUD, next to the resolution slider (in the touch layout). The pure helpers keep the
+ * game surface and input mapping in step with the native pass (cpp/skgfx.c formulas). Set from the launcher (main
+ * process) and the in-game panel (`:game`); SharedPreferences is cached per process and one side would overwrite the
+ * other with a stale copy, so a small file read fresh and replaced atomically is used instead.
  */
 object GfxSettings {
     private const val FILE_NAME = "gfx_settings.properties"
@@ -25,22 +22,21 @@ object GfxSettings {
 
     const val MAX_SHARPEN = 100
 
-    /** At or above this the scene already fills the window, so Sharp HUD has nothing to separate. */
+    /** At or above this the scene fills the window, so Sharp HUD has nothing to separate. */
     private const val FULL_SCALE = 0.999f
 
     fun showFps(context: Context): Boolean = read(context).getProperty(KEY_FPS)?.toBooleanStrictOrNull() ?: true
 
     fun setShowFps(context: Context, show: Boolean) = write(context, KEY_FPS, show.toString())
 
-    /** The game's mouse cursor drawn on screen (on by default): it shows where a tap will land. */
+    /** On by default: it shows where a tap will land. */
     fun showCursor(context: Context): Boolean = read(context).getProperty(KEY_CURSOR)?.toBooleanStrictOrNull() ?: true
 
     fun setShowCursor(context: Context, show: Boolean) = write(context, KEY_CURSOR, show.toString())
 
     /**
-     * Keep the game clear of the camera cutout and rounded corners. In this file, not launcher_prefs: the game
-     * process switches it from the editor's Settings page, and the launcher reads it from the other process. A
-     * value saved before that (launcher_prefs) still counts until this one is written.
+     * In this file, not launcher_prefs: the game process switches it from the editor and the launcher reads it across
+     * processes. A value saved in launcher_prefs still counts until this one is written.
      */
     fun avoidEdges(context: Context): Boolean =
         read(context).getProperty(KEY_AVOID_EDGES)?.toBooleanStrictOrNull()
@@ -58,38 +54,30 @@ object GfxSettings {
 
     fun setSharpHud(context: Context, on: Boolean) = write(context, KEY_SHARP_HUD, on.toString())
 
-    /**
-     * The shader effects (ambient occlusion, bloom, colour grading on the 3D scene; cpp/skgfx.c). Off by default and
-     * experimental; they need OpenGL ES 3 or the depth-texture extensions and do nothing without them.
-     */
+    /** Off by default and experimental; need OpenGL ES 3 or the depth-texture extensions, else nothing happens. */
     fun shaderEffects(context: Context): Boolean =
         read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: false
 
     fun setShaderEffects(context: Context, on: Boolean) = write(context, KEY_SHADER_EFFECTS, on.toString())
 
     /**
-     * The Resolution slider normally stops at 60%, the floor the game's UI is known to lay out at (below roughly
-     * 578 px of surface height it does not, unless Sharp HUD keeps the HUD at full size). This lets it go to 30%.
+     * The slider stops at 60%: below about 578 px of surface height the game's UI does not lay out (unless Sharp HUD keeps
+     * the HUD full size). This allows 30%.
      */
     fun unlockLowResolutions(context: Context): Boolean =
         read(context).getProperty(KEY_UNLOCK_LOW_RES)?.toBooleanStrictOrNull() ?: false
 
     fun setUnlockLowResolutions(context: Context, on: Boolean) = write(context, KEY_UNLOCK_LOW_RES, on.toString())
 
-    /** Sharp HUD only changes anything while the scene is smaller than the window. */
     fun sharpHudApplies(scale: Float): Boolean = scale < FULL_SCALE
 
-    /**
-     * Whether the game draws offscreen (sharpening, Sharp HUD or the shader effects asked for) instead of into a
-     * surface the compositor upscales.
-     */
+    /** Offscreen when sharpening, Sharp HUD or the shader effects are on, else into a surface the compositor upscales. */
     fun usesOffscreen(scale: Float, sharpenPercent: Int, sharpHud: Boolean, shaderEffects: Boolean = false): Boolean =
         sharpenPercent > 0 || (sharpHud && sharpHudApplies(scale)) || shaderEffects
 
     /**
-     * The size the game should believe its window is, for a native window of [width] x [height] and
-     * the offscreen path on: the window's with Sharp HUD (its own full-size layer), otherwise the scene's. The shader
-     * effects never change it (skgfx.h, "the size rule").
+     * The window's size with Sharp HUD (its own full-size layer), else the scene's. The shader effects never change it
+     * (skgfx.h, "the size rule").
      */
     fun gameSize(width: Int, height: Int, scale: Float, sharpHud: Boolean): Pair<Int, Int> =
         if (sharpHud && sharpHudApplies(scale)) Pair(width, height)

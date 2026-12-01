@@ -10,22 +10,10 @@ import android.os.Build
 import android.os.IBinder
 
 /**
- * Short-lived foreground service that keeps the :game process alive while
- * frenchpress is mid Steam login.
- *
- * Approving the QR sign-in in the Steam Mobile App forces the user to tab
- * away to another app. Without an elevated process priority Android reaps the
- * backgrounded JVM, the auth poll (JavaSteam's pollingWaitForResult) dies with
- * it, and the user lands back at the menu; because the refresh token is only
- * persisted after a *successful* logon, the next launch asks for the QR code
- * again — which is exactly the "why does it ask every time" the field report
- * describes.
- *
- * A foreground service is the lever that raises oom_adj enough to survive the
- * tab-out. It runs in :game (same process as the JVM it protects) and is
- * started/stopped strictly around the auth attempt by SteamSession.attempt()
- * via NativeBridge.steamKeepAlive — never during gameplay or at the menu, so
- * backgrounding at any other time still gets a normal, graceful teardown.
+ * Keeps :game alive while frenchpress is mid Steam login. Approving the QR in the Steam app forces a tab-out; without
+ * elevated priority Android reaps the backgrounded JVM, the poll dies, and (the refresh token being saved only after a
+ * successful logon) the next launch asks for the QR again. Runs in :game, started and stopped strictly around the auth
+ * attempt (SteamSession.attempt() via NativeBridge.steamKeepAlive), so other backgrounding tears down normally.
  */
 class SteamAuthService : Service() {
 
@@ -42,8 +30,7 @@ class SteamAuthService : Service() {
         } else {
             startForeground(NOTIF_ID, notif)
         }
-        // The auth window is bounded by attempt()'s try/finally; if Android kills
-        // us anyway there's nothing to resume, so don't let it recreate us.
+        // Bounded by attempt()'s try/finally: if Android kills us there is nothing to resume, so do not recreate.
         return START_NOT_STICKY
     }
 

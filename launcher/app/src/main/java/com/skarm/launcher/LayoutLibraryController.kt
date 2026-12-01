@@ -20,15 +20,9 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * The editor's layout library: a built-in default, the user's named presets, and export/import of
- * a layout as a file. Owned by the Activity that hosts the editor ([ControlsEditorActivity] and
- * [GameActivity]; the pickers need an Activity result registry, so it must be created in
- * `onCreate`). Files go through the system picker, so the app needs no storage permission and only
- * ever touches the one file the user chose.
- *
- * Applying anything replaces the arrangement, so it always asks first. Import never overwrites a
- * preset: it saves under a new name and then offers to apply it. What a file may change is
- * decided in [TouchLayoutShare], not here.
+ * A built-in default, named presets and file export/import, owned by the editor's host Activity (the pickers need its result
+ * registry, so create it in `onCreate`). The system picker means no storage permission. Applying replaces the arrangement,
+ * so it always asks first; import never overwrites a preset (saves under a new name, then offers to apply).
  */
 class LayoutLibraryController(
     private val activity: AppCompatActivity,
@@ -82,7 +76,6 @@ class LayoutLibraryController(
             .setMessage((intro?.plus("\n\n") ?: "") + str(R.string.layouts_apply_message))
             .setPositiveButton(R.string.layouts_apply) { _, _ -> apply(name, preset) }
             .setNegativeButton(android.R.string.cancel, null)
-        // The built-in default can't be deleted.
         if (preset != null) builder.setNeutralButton(R.string.layouts_delete) { _, _ -> confirmDelete(name) }
         builder.show()
     }

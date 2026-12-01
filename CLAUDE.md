@@ -1,4 +1,4 @@
-# AGENTS.md
+# CLAUDE.md
 
 Instructions for AI coding agents (Jules, Codex, Claude Code, Cursor, etc.) working in
 this repo. The goal is for agent-authored changes to be indistinguishable in style and
@@ -142,7 +142,8 @@ list the user-visible effect, and call out anything reviewers should double-chec
 - **Comments: write fewer.** Only comment the *why* when it's non-obvious — a hidden
   constraint, a subtle invariant, a workaround. Don't write comments that restate
   what well-named code already says. Don't write comments that reference the task
-  ("added for perf pass", "cached for fast updates") — those rot.
+  ("added for perf pass", "cached for fast updates") — those rot. One line each; keep license,
+  toolchain and provenance comments. The `skonstruct-comment-cleanup` Claude skill audits them.
 - No `TODO(agent):`, `FIXME(jules):`, or similar agent-attribution markers in code.
 - Don't reformat or reorder code you aren't otherwise changing. A noisy diff hides
   the real change.

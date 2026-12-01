@@ -11,9 +11,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 
-/**
- * Extracts the bundled JRE 25 (FCL-Team multiarch build) onto internal storage.
- */
+/** Extracts the bundled JRE 25 (FCL-Team multiarch build) onto internal storage. */
 object JreInstaller {
 
     private const val TAG = "JreInstaller"
@@ -23,7 +21,6 @@ object JreInstaller {
 
     fun homeDir(context: Context): File = File(context.filesDir, DIR_NAME)
 
-    /** Path to libjvm.so once installed. */
     fun libjvmPath(context: Context): File =
         File(homeDir(context), "lib/server/libjvm.so")
 
@@ -39,18 +36,10 @@ object JreInstaller {
     private fun stampValue(context: Context): String =
         "${bundledVersion(context)}+${appStamp(context)}"
 
-    /**
-     * The installed app's own version, folded into the stamp below.
-     *
-     * The component version alone is not enough: shipping a rebuilt runtime under an
-     * unchanged version string would leave the previous unpack in place, so the game
-     * keeps running last release's files. Any app update changes this.
-     */
+    /** Folded into the stamp: a rebuilt runtime under an unchanged version string would otherwise keep last release's files. */
     private fun appStamp(context: Context): String = try {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        // PackageInfoCompat, not longVersionCode: that getter is API 28 and this module
-        // ships to API 26, where the miss is a NoSuchMethodError -- an Error, which the
-        // catch below would not stop.
+        // PackageInfoCompat: longVersionCode is API 28 and this ships to 26, where the miss is a NoSuchMethodError no catch stops.
         "${info.versionName}-${PackageInfoCompat.getLongVersionCode(info)}"
     } catch (e: Exception) {
         "unknown"
@@ -61,8 +50,7 @@ object JreInstaller {
         context.assets.open("$ASSET_DIR/version").use { it.bufferedReader().readText().trim() }
 
     private fun archAssetName(): String {
-        // arm64-v8a only. abiFilters prevents installs on non-arm64 devices,
-        // so if we somehow get here on a different ABI, it's a real problem.
+        // arm64-v8a only (abiFilters blocks other devices): reaching here on another ABI is a real problem.
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
         if (abi != "arm64-v8a") {
             error("Unsupported ABI: $abi (only arm64-v8a is supported)")
@@ -70,10 +58,7 @@ object JreInstaller {
         return "bin-arm64.tar.xz"
     }
 
-    /**
-     * Installs (or reinstalls) the JRE. Safe to call from a background thread.
-     * Progress lines are reported via [onProgress] for the UI to surface.
-     */
+    /** Background-thread safe; progress lines go to [onProgress]. */
     fun install(context: Context, onProgress: (String) -> Unit = {}) {
         val home = homeDir(context)
         if (home.exists()) {
@@ -115,7 +100,6 @@ object JreInstaller {
         val rootPath = into.canonicalPath + File.separator
         while (true) {
             val entry = tar.nextEntry ?: break
-            // Strip the leading "./" that some tar producers prepend.
             val name = entry.name.removePrefix("./").removePrefix("/")
             if (name.isEmpty()) continue
 
@@ -129,7 +113,6 @@ object JreInstaller {
                 continue
             }
             if (entry.isSymbolicLink) {
-                // Java doesn't ship symlink creation in stdlib without nio...
                 java.nio.file.Files.createSymbolicLink(
                     target.toPath(),
                     java.nio.file.Paths.get(entry.linkName),
@@ -140,7 +123,6 @@ object JreInstaller {
             target.parentFile?.mkdirs()
             FileOutputStream(target).use { copy(tar, it) }
 
-            // Preserve the executable bit from the archive's unix mode.
             if (entry.mode and 0b001_001_001 != 0) {
                 target.setExecutable(true, false)
             }

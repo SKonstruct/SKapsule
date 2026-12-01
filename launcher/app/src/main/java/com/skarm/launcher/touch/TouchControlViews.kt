@@ -21,7 +21,6 @@ import kotlin.math.sqrt
 abstract class BaseTouchControl(context: Context, val node: ControlNode) : View(context) {
     var inEditMode: Boolean = false
 
-    /** The dashed edit outline. The settings page keeps controls static (no game input) but unoutlined. */
     var outlineVisible: Boolean = true
     var isSelectedNode: Boolean = false
 
@@ -49,9 +48,7 @@ abstract class BaseTouchControl(context: Context, val node: ControlNode) : View(
 }
 
 object HudPalette {
-    // Shared neutral palette for the in-game HUD (top bar, touch controls,
-    // editor popup). Picked to feel like overlay chrome rather than themed UI:
-    // dark, semi-transparent, no dynamic-color tint.
+    // Shared neutral HUD palette: dark, semi-transparent, no dynamic-color tint, so it reads as overlay chrome.
     const val SURFACE: Int = 0xB3000000.toInt() // popup panel
     const val BUTTON_IDLE: Int = 0x99202020.toInt() // touch button idle
     const val BUTTON_PRESSED: Int = 0xCC606060.toInt() // touch button pressed/toggled
@@ -61,13 +58,10 @@ object HudPalette {
 }
 
 /**
- * The game's Strafe input (R3). Held, the game keeps the player facing where they are: the left stick then moves
- * them without turning them. So it is held by the Strafe button's latch, and for the left stick alone:
- *  - while "Auto rotate player" is off and the left stick moves the player, unless the right stick or a screen tap is
- *    aiming (they must be able to turn the player, and the right stick wins over the left stick's facing);
- *  - while a screen tap has had a moment to turn the player and the left stick is still moving them, so the stick
- *    cannot turn them away from what the tap aimed at.
- * One owner for the button, so none of these can release what another still holds.
+ * Held, the game keeps the player facing where they are, so the left stick moves them without turning them. Held by the
+ * Strafe button's latch, and for the left stick alone while "Auto rotate player" is off (unless the right stick or a tap
+ * is aiming, which must be able to turn the player), or after a tap has had a moment to turn the player, so the stick
+ * cannot turn them away from what the tap aimed at. One owner for the button, so none releases what another holds.
  */
 internal object StrafeInput {
     private val handler = Handler(Looper.getMainLooper())
@@ -105,7 +99,6 @@ internal object StrafeInput {
         push()
     }
 
-    /** "Auto rotate player" is off on the left stick (and the controls are on). */
     fun setAutoRotateOff(on: Boolean) {
         autoRotateOff = on
         push()
@@ -121,10 +114,7 @@ internal object StrafeInput {
         push()
     }
 
-    /**
-     * A finger on the game screen (a tap or drag that hit no control). Strafe stays off for the first moment, so the
-     * tap can turn the player, and is held after it while the left stick moves them.
-     */
+    /** Strafe stays off briefly so the tap can turn the player, and is held after it while the left stick moves them. */
     fun setTapping(on: Boolean) {
         handler.removeCallbacks(releaseTap)
         if (on) {
@@ -138,7 +128,6 @@ internal object StrafeInput {
         }
     }
 
-    /** A rebuilt layout starts with the Strafe button off, so the held state must start off too. */
     fun reset() {
         handler.removeCallbacksAndMessages(null)
         latched = false
@@ -151,8 +140,8 @@ internal object StrafeInput {
     }
 
     /**
-     * The game stops treating Strafe as held after a menu interaction (changing a pet or gear), but the
-     * state we report never changed, so it sees no new press. Releasing for a moment and holding again gives it one.
+     * After a menu interaction (a pet or gear change) the game stops treating Strafe as held, but our reported state never
+     * changed, so it sees no new press: release for a moment and hold again.
      */
     fun reassert() {
         if (!holding) return
@@ -166,7 +155,6 @@ internal object StrafeInput {
     private const val TAP_LINGER_MS = 250L
 }
 
-/** Whether Strafe is held (see [StrafeInput]): the latch, or the left stick alone moving the player. */
 internal fun strafeHeld(
     latched: Boolean,
     autoRotateOff: Boolean,
@@ -176,7 +164,6 @@ internal fun strafeHeld(
     tapSettled: Boolean,
 ): Boolean = latched || (leftActive && !rightActive && ((autoRotateOff && !tapDown) || tapSettled))
 
-/** How visible an idle stick's resting spot is (0..255). */
 private const val GHOST_ALPHA = 0x30
 
 class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(context, node) {
@@ -190,14 +177,12 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         style = Paint.Style.FILL
     }
 
-    // What a stick shows while nobody holds it: a faint base where it would start from.
     private val ghostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = HudPalette.JOY_BG
         alpha = GHOST_ALPHA
         style = Paint.Style.FILL
     }
 
-    // The square zone behind a stick, and its hairline edge (same as the buttons').
     private val zonePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = HudPalette.JOY_BG
         style = Paint.Style.FILL
@@ -213,26 +198,20 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     private var isDragging = false
     private var pointerId = -1
 
-    /** True while a finger holds this stick; a held stick must not be put back by a layout pass. */
     val isHeld: Boolean get() = isDragging
 
-    /**
-     * Radius of the stick itself. The view is the larger square zone the stick moves in, so the
-     * overlay says how big the stick inside it is.
-     */
+    /** The view is the larger square zone the stick moves in, so the overlay says how big the stick inside it is. */
     var stickRadius = 0f
 
     private fun radius(): Float =
         if (stickRadius > 0f) stickRadius else min(width, height) / 2f
 
-    // Where the stick's centre sits inside the view: the middle at rest, then wherever the thumb
-    // lands in its zone.
+    // Stick centre inside the view: the middle at rest, then wherever the thumb lands.
     private var baseX = 0f
     private var baseY = 0f
 
     private val zoneRect = RectF()
 
-    /** Moves the base to [x],[y] (view coordinates), kept inside the zone; returns how far it moved. */
     private fun placeBase(x: Float, y: Float): Pair<Float, Float> {
         val r = radius()
         val newX = x.coerceIn(r, maxOf(r, width - r))
@@ -243,11 +222,9 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         return moved
     }
 
-    // Specific mapping info
     private val axisX = if (node.type == ControlType.JOYSTICK_LEFT) GameActivity.GP_AXIS_LEFT_X else GameActivity.GP_AXIS_RIGHT_X
     private val axisY = if (node.type == ControlType.JOYSTICK_LEFT) GameActivity.GP_AXIS_LEFT_Y else GameActivity.GP_AXIS_RIGHT_Y
 
-    // Holding previous aim direction briefly on release
     private var releaseAimTask: Runnable? = null
     private var lastReportedX = 0f
     private var lastReportedY = 0f
@@ -263,7 +240,6 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         knobX = baseX
         knobY = baseY
         if (node.type == ControlType.JOYSTICK_RIGHT) {
-            // Keep the last reported direction for 200ms, then zero it out
             releaseAimTask?.let { removeCallbacks(it) }
             // Strafe stays off until the aim hold ends, so the attack keeps the direction it was aimed in.
             val task = Runnable {
@@ -282,8 +258,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     override fun onDraw(canvas: Canvas) {
         val radius = radius()
 
-        // The zone the stick may start in: a rounded square, always shown so the player knows
-        // where to put a thumb. The stick itself only appears under a held thumb.
+        // The zone the stick may start in, always shown so the player knows where to put a thumb; the stick appears only under a held thumb.
         zoneRect.set(0f, 0f, width.toFloat(), height.toFloat())
         val corner = min(width, height) * 0.12f
         canvas.drawRoundRect(zoneRect, corner, corner, zonePaint)
@@ -308,7 +283,6 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                     val x = event.getX(pointerIndex)
                     val y = event.getY(pointerIndex)
                     val radius = radius()
-                    // The stick starts anywhere in its zone, under the thumb.
                     placeBase(x, y)
                     val dx = x - baseX
                     val dy = y - baseY
@@ -326,10 +300,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                         }
 
                         if (node.type == ControlType.JOYSTICK_RIGHT) {
-                            // Charge starts on the first press: hold the right trigger
-                            // while the stick is held (SK charges while RT = +1) and aim
-                            // with the stick. A quick tap-and-release is just a short RT
-                            // press, i.e. a basic primary attack.
+                            // Charge starts on the first press: hold RT (SK charges while RT = +1) and aim with the stick; a quick tap is a short RT press, the basic primary attack.
                             NativeBridge.onGamepadAxis(TouchControlManager.AXIS_RTRIGGER, 1f)
                         }
 
@@ -350,9 +321,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                     release()
                 }
             }
-            // A cancel (system gesture, layout rebuild, edit mode) carries no meaningful
-            // pointer, so release unconditionally rather than matching the id — otherwise
-            // the drag and the right-trigger charge stay asserted for good.
+            // A cancel (system gesture, rebuild, edit mode) carries no meaningful pointer: release unconditionally or the drag and RT charge stay asserted.
             MotionEvent.ACTION_CANCEL -> {
                 if (isDragging) release()
             }
@@ -363,11 +332,9 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     private fun release() {
         isDragging = false
         pointerId = -1
-        // resetKnob also puts the stick back at the middle of its zone.
         resetKnob()
 
         if (node.type == ControlType.JOYSTICK_RIGHT) {
-            // Release the charge (or end the tap-attack) on lift.
             NativeBridge.onGamepadAxis(TouchControlManager.AXIS_RTRIGGER, -1f)
         }
     }
@@ -381,9 +348,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         var dy = y - baseY
         var dist = sqrt((dx * dx + dy * dy).toDouble()).toFloat()
 
-        // The base follows a thumb dragged past its range, so it never runs out of
-        // travel. The base moves by the excess, so the thumb ends up at the stick's edge. It stays
-        // inside the zone.
+        // The base follows a thumb dragged past its range by the excess, so it never runs out of travel; kept inside the zone.
         if (dist > maxDist) {
             val over = dist - maxDist
             val (movedX, movedY) = placeBase(baseX + dx / dist * over, baseY + dy / dist * over)
@@ -406,7 +371,6 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         val normX = (knobX - centerX) / maxDist
         val normY = (knobY - centerY) / maxDist
 
-        // If holding attack, report the tap direction even before the finger moves far
         reportAxis(normX, normY)
         invalidate()
     }
@@ -461,7 +425,6 @@ class TouchButtonView(context: Context, node: ControlNode) : BaseTouchControl(co
         val lit = isPressedState || isToggledOn
         bgPaint.color = if (lit) HudPalette.BUTTON_PRESSED else HudPalette.BUTTON_IDLE
 
-        // Use a rounded square instead of a circle
         val cornerRadius = size * 0.25f
         canvas.drawRoundRect(buttonRect, cornerRadius, cornerRadius, bgPaint)
 
@@ -472,8 +435,7 @@ class TouchButtonView(context: Context, node: ControlNode) : BaseTouchControl(co
             canvas.drawRoundRect(buttonRect, cornerRadius, cornerRadius, bgPaint)
         }
 
-        // Hairline edge, matching the iOS buttons. Inset by half the stroke so it sits
-        // inside the fill rather than straddling its edge.
+        // Hairline edge as on iOS, inset by half the stroke so it sits inside the fill.
         val half = outlinePaint.strokeWidth / 2f
         outlinePaint.color = if (glyph != null && glyph.color != ControlGlyphs.COLOR_NEUTRAL) {
             withAlpha(glyph.color, 0x99)
@@ -494,8 +456,7 @@ class TouchButtonView(context: Context, node: ControlNode) : BaseTouchControl(co
             canvas.drawPath(glyph.path, glyphPaint)
             canvas.restore()
         } else if (node.label.isNotEmpty()) {
-            // Draw label — scale text with button size, then shrink-to-fit so
-            // multi-character labels don't run past the edge on small screens.
+            // Label scaled with the button, then shrunk to fit so multi-character labels stay inside on small screens.
             val maxWidth = size * 0.85f
             var ts = size * 0.32f
             textPaint.textSize = ts

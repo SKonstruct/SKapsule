@@ -19,7 +19,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
-/** Something only the user can put right (no game yet, no mods yet): shown to them, never reported. */
 open class UserActionException(message: String) : IOException(message)
 
 class GameNotInstalledException :
@@ -30,9 +29,7 @@ class NoModsException : UserActionException("No mods found in the mods folder. D
 object ModsApplier {
     private const val TAG = "ModsApplier"
 
-    // Paths are matched case-insensitively against archive entries, as KnightLauncher does.
-    // Kept in step with KnightLauncher's ModManager.FILTER_LIST: configs that very often
-    // collide with game updates, so a mod is not allowed to replace them.
+    // Case-insensitive, as KnightLauncher does. Mirrors its ModManager.FILTER_LIST: configs that often collide with game updates, so mods may not replace them.
     private val PROTECTED_FILES = setOf(
         "config/accessory.dat", "config/accessory.xml",
         "config/actor.dat", "config/actor.xml",
@@ -133,9 +130,7 @@ object ModsApplier {
             throw NoModsException()
         }
 
-        // A later mod wins where two change the same file, so the order matters. It is worked
-        // out here, never chosen: the mods that change the most files go first and a small,
-        // targeted one beats a broad one (see ModsOrder). File.listFiles has no defined order.
+        // A later mod wins on a shared file, so the order is worked out, never chosen: mods changing the most files go first and a small targeted one beats a broad one (ModsOrder). listFiles has no defined order.
         onProgress("Working out the mod order…", 0, 0)
         val modFiles = ModsOrder.optimal(found, { it.name }, ::filesChanged)
         Log.i(TAG, "Mod order: " + modFiles.joinToString { it.name })
@@ -143,17 +138,13 @@ object ModsApplier {
         val gameVersion = getGameVersion(gameHome)
         Log.i(TAG, "Current game version: $gameVersion")
 
-        // Start the code jars from the game's own copies, as KnightLauncher does on every
-        // mount: merging into last run's output keeps changes from mods since removed. First,
-        // so a failure (offline, with modded jars) leaves the install as it was.
+        // Code jars start from the game's own copies, as KnightLauncher does: merging into last run's output keeps changes from removed mods. First, so a failure leaves the install as it was.
         onProgress("Restoring original code jars…", 0, 0)
         restorePristineCodeJars(gameHome)
 
-        // Step 1: Rebuild resources (unpack jar bundles)
         purgeDirectory(rsrcDir)
         stats.jarsUnpacked = rebuildResources(rsrcDir, onProgress)
 
-        // Step 2: Mount mods based on their type
         if (classChangesDir.exists()) deleteDirectory(classChangesDir)
         classChangesDir.mkdirs()
 
@@ -236,19 +227,16 @@ object ModsApplier {
             }
         }
 
-        // Step 3: Merge class changes into config.jar
         if (hasClassMods) {
             onProgress("Merging class changes into config.jar…", 0, 0)
             mergeClassChanges(codeDir, classChangesDir)
         }
 
-        // Step 4: Apply locale changes to projectx-config.jar
         if (globalLocaleChanges.isNotEmpty()) {
             onProgress("Applying locale changes…", 0, 0)
             applyLocaleChanges(codeDir, localeChangesDir, globalLocaleChanges)
         }
 
-        // Clean up
         deleteDirectory(classChangesDir)
         File(rsrcDir, "mod.json").delete()
         File(rsrcDir, "mod.png").delete()
@@ -257,9 +245,8 @@ object ModsApplier {
     }
 
     /**
-     * How many files a mod would write, which is what [ModsOrder] ranks by. A modpack is the sum
-     * of its inner mods (the top-level `.zip` entries, which is what [apply] unpacks from it). A
-     * mod that cannot be read counts 0, so it sorts last and fails on its own when applied.
+     * What [ModsOrder] ranks by. A modpack sums its inner mods (top-level `.zip` entries); an unreadable mod counts 0, so it
+     * sorts last and fails on its own.
      */
     internal fun filesChanged(modFile: File): Int = try {
         ZipFile(modFile).use { zip ->
@@ -276,7 +263,6 @@ object ModsApplier {
         0
     }
 
-    /** The entry names of a zip read as a stream (an inner mod), without keeping their contents. */
     private fun countZipStream(input: java.io.InputStream): Int {
         val names = ArrayList<String>()
         ZipInputStream(input).use { zis ->
@@ -304,9 +290,8 @@ object ModsApplier {
     }
 
     /**
-     * Drops a comma that directly precedes a closing brace or bracket, outside strings. Mod
-     * authors write `"version": "1.0",` before the final `}` and the desktop launcher's JSON
-     * library accepts it; Android's rejects it, which lost those mods' metadata.
+     * Mod authors write `"version": "1.0",` before the final `}`; the desktop launcher's JSON library accepts it and Android's
+     * rejects it, which lost their metadata.
      */
     internal fun stripTrailingCommas(json: String): String {
         val out = StringBuilder(json.length)
@@ -400,7 +385,6 @@ object ModsApplier {
         if (!rsrcDir.exists()) {
             throw GameNotInstalledException()
         }
-        // Class and locale mods live in the code jars, not rsrc/.
         onProgress("Restoring original code jars…", 0, 0)
         restorePristineCodeJars(gameHome)
         purgeDirectory(rsrcDir)
@@ -411,11 +395,8 @@ object ModsApplier {
     private const val MAX_CODE_JAR_BYTES = 64L * 1024 * 1024
 
     /**
-     * Puts the game's own `code/config.jar` and `code/projectx-config.jar` back, which is
-     * where class and locale mods are merged. "The game's own" means matching the install's
-     * getdown `digest2.txt`; a jar that does not is re-fetched for the installed version and
-     * only swapped in once it matches too, so the cleartext-era host cannot hand us anything
-     * else. Untouched jars need no network.
+     * "The game's own" means matching getdown's `digest2.txt`; a mismatch is re-fetched and swapped in only once it matches
+     * too, so the cleartext-era host cannot hand us anything else. Untouched jars need no network.
      */
     private fun restorePristineCodeJars(gameHome: File) {
         val digests = readGetdown(File(gameHome, "digest2.txt"))
@@ -425,10 +406,8 @@ object ModsApplier {
             val expected = digests[path] ?: throw IOException("No digest for $path; launch the game once, then try again.")
             val jar = File(gameHome, path)
             val pristine = File(jar.parentFile, "$name.pristine")
-            // An unreadable jar (say, a merge interrupted mid-write) is simply not pristine.
             fun matches(f: File) = f.exists() && runCatching { getdownDigest(f) }.getOrNull() == expected
-            // Keep a verified copy before mods touch the jar, so later applies and removes
-            // can restore it offline; the download below is only the fallback.
+            // Keep a verified copy before mods touch the jar so later applies and removes restore offline; the download is the fallback.
             if (matches(jar)) {
                 if (!matches(pristine)) jar.copyTo(pristine, overwrite = true)
                 continue
@@ -457,10 +436,7 @@ object ModsApplier {
         }
     }
 
-    /**
-     * Keeps a verified copy of a code jar before something other than the game edits it, so
-     * a later restore needs no network. Does nothing if the jar isn't the game's own.
-     */
+    /** A verified copy so a later restore needs no network; nothing if the jar isn't the game's own. */
     internal fun preservePristine(gameHome: File, name: String) {
         val expected = readGetdown(File(gameHome, "digest2.txt"))["code/$name"] ?: return
         val jar = File(gameHome, "code/$name")
@@ -469,17 +445,13 @@ object ModsApplier {
         if (matches(jar) && !matches(pristine)) jar.copyTo(pristine, overwrite = true)
     }
 
-    /** `key = value` lines, as getdown writes getdown.txt and digest2.txt. */
     private fun readGetdown(file: File): Map<String, String> =
         if (!file.exists()) emptyMap() else file.readLines().mapNotNull { line ->
             val i = line.indexOf(" = ")
             if (i <= 0 || line.startsWith("#")) null else line.substring(0, i).trim() to line.substring(i + 3).trim()
         }.toMap()
 
-    /**
-     * Getdown's version-2 jar digest: SHA-256 over every entry's contents in name order,
-     * so it identifies the contents regardless of how the archive was written.
-     */
+    /** Getdown's v2 digest: SHA-256 over entry contents in name order, independent of how the archive was written. */
     internal fun getdownDigest(jar: File): String {
         val md = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(8192)
@@ -503,8 +475,7 @@ object ModsApplier {
         conn.readTimeout = 30_000
         try {
             if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} fetching $url")
-            // Verified against the digest afterwards, but bound it so a bad response cannot
-            // fill storage first. The real jars are a few MB.
+            // Verified against the digest afterwards, but bounded so a bad response cannot fill storage first.
             conn.inputStream.use { input ->
                 dest.outputStream().use { out ->
                     val buffer = ByteArray(16 * 1024)
@@ -582,7 +553,7 @@ object ModsApplier {
             return
         }
 
-        // Unpack config.jar into classChangesDir WITHOUT overwriting files already there (the mods take precedence)
+        // Without overwriting: mods take precedence.
         extractJarWithoutOverwrite(configJar, classChangesDir)
 
         val configNewJar = File(codeDir, "config-new.jar")
@@ -605,16 +576,13 @@ object ModsApplier {
     }
 
     /**
-     * Resolves an archive entry against the extraction root, or null if it escapes it.
-     *
-     * Entry names are attacker-controlled — mod archives come from a third-party GitHub
-     * repo — and nothing in the zip format stops one being "../../../shared_prefs/x.xml".
+     * Entry names are attacker-controlled (third-party mod archives) and the zip format allows "../../../shared_prefs/x.xml".
      */
     internal fun safeDestination(targetDir: File, entryName: String): File? {
         val dest = File(targetDir, entryName)
         val rootPath = targetDir.canonicalPath
         val destPath = dest.canonicalPath
-        // Compare against root + separator so a sibling sharing the prefix can't pass.
+        // Root plus separator, so a sibling sharing the prefix cannot pass.
         if (destPath != rootPath && !destPath.startsWith(rootPath + File.separator)) {
             Log.w(TAG, "Rejected entry escaping the extraction root: $entryName")
             return null
@@ -661,7 +629,6 @@ object ModsApplier {
         if (localeChangesDir.exists()) deleteDirectory(localeChangesDir)
         localeChangesDir.mkdirs()
 
-        // Extract projectx-config.jar fully (overwrite is fine here because we are modifying properties files)
         val buffer = ByteArray(8192)
         JarInputStream(FileInputStream(projectxConfig)).use { jis ->
             var entry: JarEntry?
@@ -683,7 +650,6 @@ object ModsApplier {
             }
         }
 
-        // Apply properties overrides
         changes.forEach { (bundlePath, overrides) ->
             // The key comes from a mod's mod.json: it must name a file inside rsrc/i18n, not climb out.
             val propsFile = safeDestination(File(localeChangesDir, "rsrc/i18n"), bundlePath)

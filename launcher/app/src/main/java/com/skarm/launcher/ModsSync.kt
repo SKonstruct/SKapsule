@@ -7,12 +7,10 @@ import java.security.MessageDigest
 enum class ModsSyncAction { NONE, APPLY, RESTORE }
 
 /**
- * When the launcher applies the mods by itself: the same rule and the same cases as the iOS app (SKModSync.h).
- *
- * The inputs are two fingerprints: the mods folder (name, size and time of each mod) and the game's own file list
- * (digest2.txt, it changes when the game updates and puts its jars back). They are saved after every apply or reset.
- * Applying again is needed when either changed. Removing every mod restores the game once. After "Reset Game Files"
- * the current fingerprints are saved, so the mods already in the folder stay unapplied until the folder changes.
+ * Same rule and cases as iOS (SKModSync.h). Two fingerprints, saved after every apply or reset: the mods folder (name, size,
+ * time) and the game's own file list (digest2.txt, which changes when the game updates and restores its jars). Either
+ * changing means apply again; removing every mod restores the game once; after "Reset Game Files" the mods in the folder
+ * stay unapplied until the folder changes.
  */
 object ModsSync {
     private const val PREFS = "launcher_prefs"
@@ -34,7 +32,6 @@ object ModsSync {
         return if (mods == storedMods && game == (storedGame ?: "")) ModsSyncAction.NONE else ModsSyncAction.APPLY
     }
 
-    /** What the launcher should do now; reads only file attributes and one small file. */
     fun pending(context: Context, gameHome: File): ModsSyncAction {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return decide(
@@ -49,7 +46,6 @@ object ModsSync {
     /** The state a sync decision rests on, so a failed one is reported once rather than on every return. */
     fun key(gameHome: File): String = modsFingerprint(gameHome) + "#" + gameFingerprint(gameHome)
 
-    /** What was just applied or restored, so the same folder is not applied again. */
     fun record(context: Context, gameHome: File) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_MODS, modsFingerprint(gameHome))

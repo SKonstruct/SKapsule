@@ -12,11 +12,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The saved Spiral Knights web account, for auto login.
- *
- * The pair is encrypted with an AES key that lives in the Android Keystore, so the stored text
- * is useless off this device and out of backups. The password is never written anywhere in
- * plaintext; the launcher passes it to the game process only at launch.
+ * AES key in the Android Keystore: useless off this device and out of backups. The password is never plaintext on disk and
+ * goes to the game process only at launch.
  */
 object WebAccountStore {
     private const val TAG = "WebAccountStore"
@@ -41,7 +38,6 @@ object WebAccountStore {
         }
     }
 
-    /** @return false if the account could not be saved. */
     fun save(context: Context, account: Account): Boolean = try {
         val blob = encrypt(encode(account))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BLOB, blob).apply()

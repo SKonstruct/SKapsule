@@ -50,11 +50,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * In-game host. Owns the SurfaceView that the EGL/GLES2 context will be
- * created on. Hosts SK via the embedded JRE 25; rendering is routed through
- * libgl4es.so. Single visible UI element is a small "Exit" button.
- */
+/** In-game host in the :game process: owns the SurfaceView for the EGL/GLES2 context; SK runs on the embedded JRE via libgl4es. */
 open class GameActivity :
     AppCompatActivity(),
     SurfaceHolder.Callback,
@@ -71,17 +67,13 @@ open class GameActivity :
     private var loginHost: String = ""
     private var dismissing = false
 
-    /**
-     * True for the first Steam sign-in (GameSignInActivity): the QR is shown in portrait, and the
-     * screen turns landscape once the sign-in is over and the game is about to start.
-     */
+    /** First Steam sign-in: the QR shows in portrait, and the screen turns landscape once it is over. */
     protected open fun startsInPortrait() = false
     private var portraitPhase = false
     private var signInDialog: AlertDialog? = null
     private var signInImage: ImageView? = null
     private var signInUrl: String = ""
 
-    /** The username/password form that takes the QR dialog's place; [kind] says which one it is. */
     private class SignInForm(
         val kind: String,
         val message: TextView,
@@ -92,14 +84,12 @@ open class GameActivity :
 
     private var signInForm: SignInForm? = null
 
-    /** The brand dark look of the sign-in dialogs (themes.xml), the same whatever the system theme. */
+    /** Same whatever the system theme. */
     private val signInTheme by lazy { ContextThemeWrapper(this, R.style.ThemeOverlay_SKapsule_SignIn) }
     private var signInUsernameText = ""
 
-    // Boot failure handling. The overlay is dismissed only by SK's first frame, so a game that
-    // never starts used to leave it on the last status forever ("Starting Java runtime",
-    // "Validating 75%"). Either native reports the failure, or no status change for
-    // BOOT_STALL_MS does.
+    // The overlay is dismissed only by SK's first frame, so a game that never starts left it on its last status: native
+    // reports the failure, or no status change for BOOT_STALL_MS does.
     private var bootFailed = false
     private var bootDialog: AlertDialog? = null
     private val bootHandler = Handler(Looper.getMainLooper())
@@ -115,23 +105,16 @@ open class GameActivity :
         }
     }
 
-    // xdg-open shim: PATH dir handed to the JVM, and the socket SK's link clicks
-    // are relayed over. See setupUrlOpener().
+    // xdg-open shim: PATH dir for the JVM, and the socket link clicks are relayed over (setupUrlOpener()).
     private var binDir: String = ""
     private var urlServer: LocalServerSocket? = null
 
-    // Tap-to-confirm for opening links: the first tap of a URL only shows a
-    // prompt; a second tap of the same URL within the window actually opens it,
-    // so an accidental tap (esp. once on-screen controls exist) can't yank the
-    // user out to the browser. See openUrl()/shouldOpenNow().
+    // Tap-to-confirm links: the first tap only prompts, so an accidental tap cannot yank the user to the browser.
     private var pendingUrl: String? = null
     private var pendingAtMs: Long = 0L
 
-    // Render-scale (resolution slider) state. The framebuffer is decoupled from the
-    // SurfaceView via holder.setFixedSize; the compositor upscales the smaller buffer
-    // so the HUD/UI grows. fullSurface* is the native (unscaled) surface size, captured
-    // from the first surfaceChanged before any fixed size is applied; currentBuffer* is
-    // the size the buffer is actually running at (== the values pushed to native).
+    // Render scale: setFixedSize decouples the framebuffer and the compositor upscales it. fullSurface* is the native size
+    // from the first surfaceChanged; currentBuffer* is what native is running at.
     private var renderScale = 1.0f
     private var fullSurfaceWidth = 0
     private var fullSurfaceHeight = 0
@@ -163,9 +146,7 @@ open class GameActivity :
         }
     }
 
-    // Drag-to-reposition for the chrome buttons (gear/keyboard), active only while
-    // the touch overlay is in Edit Layout mode. A press that stays put is treated as
-    // a normal tap; a press that moves past the slop repositions and persists.
+    // Chrome buttons drag only in Edit Layout mode; a press within the slop is a tap.
     private val chromeDragListener = object : View.OnTouchListener {
         private var downRawX = 0f
         private var downRawY = 0f
@@ -197,7 +178,6 @@ open class GameActivity :
                     if (moved) {
                         saveChromePosition(v)
                     } else {
-                        // Below the slop: it was a tap, so run the button's action.
                         when (v.id) {
                             binding.btnEditLayout.id -> binding.touchOverlay.toggleEditMode()
                             binding.btnKeyboard.id -> toggleSoftKeyboard()
@@ -241,9 +221,7 @@ open class GameActivity :
         surface.holder.addCallback(this)
         wireTouchInput()
 
-        // Receive boot-phase status (getdown progress, Steam auth) routed from the
-        // JVM via native. The overlay is visible by default (covers the black gap)
-        // and shows "Starting Java runtime…" until the first status arrives.
+        // Boot-phase status from the JVM via native; the overlay covers the black gap until the first one.
         NativeBridge.setBootListener(this)
         NativeBridge.setCursorListener(this)
         // The Steam sign-in QR routes here too; frenchpress polls for Cancel while it shows.
@@ -256,13 +234,11 @@ open class GameActivity :
         binding.btnKeyboard.setOnClickListener { toggleSoftKeyboard() }
         binding.btnEditLayout.setOnClickListener { binding.touchOverlay.toggleEditMode() }
 
-        // Layout presets and export/import, from the in-game editor too. Created here, not
-        // lazily: the file pickers register with this Activity's result registry, which only
-        // accepts registrations before STARTED. Presets live in a file both processes read fresh.
+        // Created here, not lazily: file pickers must register with this Activity before STARTED. Presets live in a file both
+        // processes read fresh.
         val layoutLibrary = LayoutLibraryController(this, binding.touchOverlay)
         binding.touchOverlay.layoutLibraryRequestListener = { layoutLibrary.show() }
 
-        // Resolution slider: apply the persisted scale on launch, and re-apply live.
         renderScale = binding.touchOverlay.currentRenderScale()
         binding.touchOverlay.renderScaleChangeListener = { scale ->
             renderScale = scale
@@ -284,11 +260,9 @@ open class GameActivity :
         binding.root.doOnLayout { positionFpsCounter() }
         surface.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionFpsCounter() }
 
-        // Let the gear/keyboard buttons be dragged while Edit Layout mode is active.
         migrateChromeLayoutOnce()
         binding.touchOverlay.editModeChangeListener = { editing -> setChromeEditMode(editing) }
-        // The editor switch and the eye button drive the same setting, so each has to
-        // follow the other.
+        // The editor switch and the eye button drive one setting: each follows the other.
         binding.touchOverlay.controlsEnabledChangeListener = {
             refreshControlsToggleIcon(binding.touchOverlay.controlsEnabled)
         }
@@ -308,17 +282,14 @@ open class GameActivity :
             binding.btnToggleControls.alpha = finalOpacity
         }
 
-        // Initially trigger the opacity listener to set the correct starting opacity
         binding.touchOverlay.opacityChangeListener?.invoke(
             com.skarm.launcher.touch.TouchControlManager.loadLayout(this).globalOpacity,
         )
 
-        // Make SK's News/wiki/forum links open the system browser. Done before
-        // startJvm (in surfaceChanged) so binDir is ready to thread into PATH.
+        // Before startJvm (surfaceChanged) so binDir is ready for PATH.
         binDir = setupUrlOpener()
 
-        // Android Back must go through the exit-confirm dialog, not silently finish
-        // the activity (which would strand the JVM + audio in the :game process).
+        // Back must confirm exit: finishing the activity would strand the JVM and audio in :game.
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -337,9 +308,6 @@ open class GameActivity :
         loginHost = intent.getStringExtra(LauncherActivity.EXTRA_LOGIN_HOST).orEmpty()
     }
 
-    /**
-     * Re-assert immersive mode on coming back into focus.
-     */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
@@ -348,9 +316,6 @@ open class GameActivity :
         }
     }
 
-    /**
-     * Hides the status + navigation bars until a swipe shows them temporarily.
-     */
     private fun enableImmersiveMode() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -358,26 +323,16 @@ open class GameActivity :
     }
 
     /**
-     * Routes touches on the game surface to the native input queue as plain
-     * mouse events (UI/cursor navigation; gameplay movement is the gamepad's
-     * job). Only the primary pointer is tracked — SK's UI is a single cursor.
-     * MotionEvent coords are in the SurfaceView's pixel space; when the resolution
-     * slider shrinks the framebuffer (holder.setFixedSize) that no longer equals the
-     * buffer, so scale view pixels to buffer pixels before pushing.
+     * Touches go to native as mouse events (gameplay is the gamepad's job); one pointer, as SK's UI has one cursor. View
+     * pixels are scaled to buffer pixels: the resolution slider shrinks the buffer (setFixedSize).
      */
     private fun wireTouchInput() {
-        // The overlay claims every gesture so that each finger can be routed to the
-        // control it landed on, and forwards the pointer that hit no control back here
-        // as the game cursor. Nothing is left for a SurfaceView touch listener to see.
+        // The overlay claims every gesture to route each finger to its control; the pointer that hit none comes back here as
+        // the game cursor.
         binding.touchOverlay.cursorTouchListener = ::pushCursorTouch
     }
 
-    /**
-     * Pushes one cursor event. Coordinates arrive in the overlay's space; the SurfaceView
-     * can be inset from it ("Avoid screen edges" sets margins on the surface only), and
-     * the framebuffer can be smaller than the view (the resolution slider calls
-     * holder.setFixedSize), so translate then scale before pushing.
-     */
+    /** Overlay-space coordinates: translate (Avoid screen edges insets the surface) then scale (setFixedSize buffer). */
     private fun pushCursorTouch(action: Int, overlayX: Float, overlayY: Float, button: Int) {
         placeCursor(overlayX, overlayY)
         val viewX = overlayX - surface.left
@@ -394,9 +349,7 @@ open class GameActivity :
         }
     }
 
-    // --- gamepad ---
 
-    /** True if any connected input device exposes a gamepad/joystick source. */
     private fun refreshGamepadPresence() {
         val present = InputDevice.getDeviceIds().any { id ->
             val dev = InputDevice.getDevice(id) ?: return@any false
@@ -408,12 +361,10 @@ open class GameActivity :
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // SOURCE_DPAD alone is not enough: Android tags ordinary keyboards with it because
-        // their arrow keys map to KEYCODE_DPAD_*, so testing for it swallowed the arrows
-        // before handleKeyboard could translate them to GLFW 262-265.
+        // SOURCE_DPAD alone is not enough: Android tags keyboards with it (arrow keys), which swallowed the arrows before
+        // handleKeyboard could translate them to GLFW 262-265.
         val fromPad = event.isFromSource(InputDevice.SOURCE_GAMEPAD)
         if (fromPad) {
-            // L2/R2 reported as buttons (some pads) -> drive the trigger axes.
             val triggerAxis = when (event.keyCode) {
                 KeyEvent.KEYCODE_BUTTON_L2 -> GP_AXIS_LTRIGGER
                 KeyEvent.KEYCODE_BUTTON_R2 -> GP_AXIS_RTRIGGER
@@ -441,16 +392,11 @@ open class GameActivity :
     }
 
     /**
-     * Routes physical/soft/adb keyboard input to SK. A mapped key emits a GLFW
-     * key transition; printable presses also emit the typed character. Order
-     * matters: the key event goes first so SK's consumed-flag coordination can
-     * suppress the char when a bound gameplay key (e.g. W) eats the key press,
-     * while leaving text-entry chars to insert normally. Returns true only for
-     * keys we actually translated, so Back/volume/etc. keep default behavior.
+     * A mapped key emits a GLFW key transition, printable ones also the character. The key goes first so SK's consumed-flag
+     * can suppress the char when a bound gameplay key eats it. True only for translated keys, so Back/volume keep defaults.
      */
     private fun handleKeyboard(event: KeyEvent): Boolean {
-        // Don't double-handle real gamepads (handled above). Keyboards also report
-        // SOURCE_DPAD, so that flag must not be part of the test.
+        // Real gamepads are handled above; keyboards also report SOURCE_DPAD, so it must not be in the test.
         if (event.isFromSource(InputDevice.SOURCE_GAMEPAD)) return false
 
         val glfwKey = glfwKeyCode(event.keyCode)
@@ -477,9 +423,7 @@ open class GameActivity :
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        // A real mouse's wheel arrives here, not through the touch dispatch. SK reads
-        // discrete ticks, so round away from zero rather than truncating a partial notch
-        // to nothing.
+        // A real mouse's wheel arrives here; SK reads discrete ticks, so round away from zero.
         if (event.isFromSource(InputDevice.SOURCE_MOUSE) &&
             event.action == MotionEvent.ACTION_SCROLL
         ) {
@@ -489,8 +433,7 @@ open class GameActivity :
             }
             return true
         }
-        // A button pressed or released while another is held is not a touch event; it is the
-        // only place the second button of a held pair shows up.
+        // A button change while another is held is not a touch event: the only place a held pair's second button shows up.
         if (event.isFromSource(InputDevice.SOURCE_MOUSE) &&
             (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS ||
                 event.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE)
@@ -498,8 +441,7 @@ open class GameActivity :
             binding.touchOverlay.onMouseButtonChange(event.buttonState, event.x, event.y)
             return true
         }
-        // A mouse moving with no button down is a hover, which never reaches the overlay's
-        // touch handling; without this SK's cursor only follows the mouse while it is held.
+        // Hover never reaches the overlay's touch handling; without this SK's cursor follows the mouse only while held.
         if (event.isFromSource(InputDevice.SOURCE_MOUSE) &&
             event.actionMasked == MotionEvent.ACTION_HOVER_MOVE
         ) {
@@ -515,7 +457,6 @@ open class GameActivity :
         return super.onGenericMotionEvent(event)
     }
 
-    /** Reads the standard axes off a joystick MotionEvent and pushes normalized values. */
     private fun processJoystick(e: MotionEvent) {
         NativeBridge.onGamepadAxis(GP_AXIS_LEFT_X, deadzone(e.getAxisValue(MotionEvent.AXIS_X)))
         NativeBridge.onGamepadAxis(GP_AXIS_LEFT_Y, deadzone(e.getAxisValue(MotionEvent.AXIS_Y)))
@@ -528,7 +469,6 @@ open class GameActivity :
         val rt = max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))
         NativeBridge.onGamepadAxis(GP_AXIS_LTRIGGER, lt * 2f - 1f)
         NativeBridge.onGamepadAxis(GP_AXIS_RTRIGGER, rt * 2f - 1f)
-        // D-pad delivered as a hat axis on many controllers -> the four dpad buttons.
         val hx = e.getAxisValue(MotionEvent.AXIS_HAT_X)
         val hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y)
         NativeBridge.onGamepadButton(GP_BTN_DPAD_LEFT, hx < -0.5f)
@@ -544,26 +484,20 @@ open class GameActivity :
             .setMessage(R.string.exit_confirm_message)
             .setPositiveButton(R.string.exit_confirm_yes) { _, _ -> shutdownGame() }
             .setNegativeButton(R.string.exit_confirm_no, null)
-            // Neutral button captures+shares the log right where a hang/crash bit,
-            // without forcing the user to back all the way out to the launcher.
+            // Captures and shares the log where a hang/crash bit, without backing out to the launcher.
             .setNeutralButton(R.string.share_logs) { _, _ -> LogExporter.captureAndShare(this) }
             .show()
     }
 
     /**
-     * Fully tears down the game. GameActivity runs in its own ":game" process with
-     * the embedded JVM (and OpenAL audio) on a non-daemon thread, behind a one-shot
-     * native init that can't be restarted in-process. So a confirmed exit kills the
-     * process: audio stops and the next launch starts clean. The launcher lives in a
-     * separate process and is unaffected. (Home/recents still background us normally,
-     * preserving multitasking — only an explicit Exit/Back-confirm kills.)
+     * :game is its own process holding the JVM and OpenAL on a non-daemon thread behind a one-shot native init that cannot
+     * restart in-process, so a confirmed exit kills the process (the launcher is separate). Home/recents still background.
      */
     private fun shutdownGame() {
         finishAndRemoveTask()
         Process.killProcess(Process.myPid())
     }
 
-    /** Pops (or dismisses) the soft keyboard, routed to SK via [ImeBridgeView]. */
     private fun toggleSoftKeyboard() {
         val ime = binding.imeBridge
         val controller = WindowCompat.getInsetsController(window, ime)
@@ -577,7 +511,6 @@ open class GameActivity :
         }
     }
 
-    // --- Chrome button (gear/keyboard) repositioning ---
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setChromeEditMode(editing: Boolean) {
@@ -603,13 +536,7 @@ open class GameActivity :
         )
     }
 
-    /**
-     * Clears saved chrome positions once, when the row changed shape.
-     *
-     * The buttons went from two wide text buttons to three squares sitting close together;
-     * anyone who already had positions saved would keep the old spread-out layout and never
-     * see the new arrangement.
-     */
+    /** The row changed from two wide text buttons to three squares: old saved positions would keep the spread-out layout. */
     private fun migrateChromeLayoutOnce() {
         val prefs = getSharedPreferences(CHROME_PREFS, MODE_PRIVATE)
         if (prefs.getInt(CHROME_LAYOUT_VERSION_KEY, 0) >= CHROME_LAYOUT_VERSION) return
@@ -617,9 +544,8 @@ open class GameActivity :
     }
 
     /**
-     * Default row: ESC, gear, Show Controls, keyboard on one line, at fixed centres (the CHROME_* fractions). Saved
-     * positions are top-left fractions because that is what [positionChrome] applies, while the defaults are
-     * centres, like the control nodes, so they are converted here.
+     * Default row (ESC, gear, Show Controls, keyboard) at fixed centres (CHROME_*). Saved positions are top-left fractions,
+     * as [positionChrome] applies, so the centres are converted.
      */
     private fun applyChromePositions() {
         val parent = binding.btnEditLayout.parent as? View ?: return
@@ -652,12 +578,8 @@ open class GameActivity :
     }
 
     /**
-     * Wires up the xdg-open shim so SK's News/wiki/forum links reach the system
-     * browser. SK is a desktop game and execs "xdg-open <url>", which Android
-     * lacks — so we drop a symlink named `xdg-open` (pointing at the packaged
-     * libxdgopen.so executable) into a bin dir we put on the JVM's PATH, and the
-     * shim relays each URL over a local socket back here. Returns the bin dir to
-     * prepend to PATH, or "" if setup fails (links then no-op, as before).
+     * SK execs "xdg-open <url>", which Android lacks: a symlink to libxdgopen.so in a bin dir on the JVM's PATH relays URLs
+     * over a local socket here. Returns the bin dir, or "" if setup fails (links then no-op).
      */
     private fun setupUrlOpener(): String = try {
         val dir = File(filesDir, "bin").apply { mkdirs() }
@@ -676,10 +598,7 @@ open class GameActivity :
     }
 
     /**
-     * Accepts URL relays from the xdg-open shim on a daemon thread. Each
-     * connection carries one newline-terminated URL; the socket lives in the
-     * abstract namespace (same-uid only). Closed in onDestroy, which makes
-     * accept() throw and ends the loop.
+     * One newline-terminated URL per connection, on an abstract socket (same-uid only); onDestroy closes it, ending accept().
      */
     private fun startUrlServer() {
         val server = LocalServerSocket(URL_SOCKET_NAME)
@@ -712,9 +631,6 @@ open class GameActivity :
         }, "xdg-open-server").apply { isDaemon = true }.start()
     }
 
-    /**
-     * Opens a URL relayed from the xdg-open shim after second tap confirms.
-     */
     private fun openUrl(url: String) {
         runOnUiThread {
             val uri = Uri.parse(url)
@@ -731,7 +647,6 @@ open class GameActivity :
                     Log.i(TAG, "no browser available to open uri")
                 }
             } else {
-                // First tap (or window elapsed): arm the confirm and prompt.
                 pendingUrl = url
                 pendingAtMs = SystemClock.uptimeMillis()
                 Toast.makeText(this, getString(R.string.url_confirm, url), Toast.LENGTH_SHORT).show()
@@ -739,20 +654,15 @@ open class GameActivity :
         }
     }
 
-    /**
-     * Only open a URL when the same URL was tapped twice within ~3s
-     */
     private fun shouldOpenNow(url: String): Boolean =
         url == pendingUrl && SystemClock.uptimeMillis() - pendingAtMs < URL_CONFIRM_WINDOW_MS
 
-    // --- SurfaceHolder.Callback ---
     override fun surfaceCreated(holder: SurfaceHolder) {
         NativeBridge.onSurfaceCreated(holder.surface)
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        // The first report (and any before a fixed size is applied) is the native,
-        // unscaled surface size — the baseline the render scale multiplies.
+        // The first report (before any fixed size) is the native surface size: the baseline the scale multiplies.
         if (!fixedSizeApplied) {
             fullSurfaceWidth = width
             fullSurfaceHeight = height
@@ -773,8 +683,7 @@ open class GameActivity :
             jvmKicked = true
             NativeBridge.jvmStarted = true
             Log.i(TAG, "Launching SK (loginMode=$loginMode)")
-            // Tell the launcher there's now something worth sharing (cross-process
-            // marker; the launcher enables its Share Logs button on next resume).
+            // Marks that there is something to share (the launcher enables Share Logs on resume).
             LogExporter.markLaunchAttempted(this)
             prelaunchProblem()?.let { problem ->
                 failBoot(problem)
@@ -782,28 +691,20 @@ open class GameActivity :
             }
             kickBootWatchdog()
             bootHandler.postDelayed(memoryLogger, MEMORY_LOG_INTERVAL_MS)
-            // java.library.path / LD_LIBRARY_PATH = JRE's lib (libjvm, libGL via
-            // gl4es) + LWJGL natives + the app's extracted nativeLibraryDir. The
-            // last entry lets the exec'd jspawnhelper find libc++_shared.so and
-            // keeps cacio's getenv("LD_LIBRARY_PATH") non-null (see sklauncher.c).
+            // java.library.path / LD_LIBRARY_PATH: JRE lib + LWJGL natives + nativeLibraryDir, the last so jspawnhelper finds
+            // libc++_shared.so and cacio's getenv("LD_LIBRARY_PATH") is non-null (sklauncher.c).
             val libPath = listOf(
                 File(JreInstaller.homeDir(this), "lib").absolutePath,
                 LwjglInstaller.libDir(this).absolutePath,
                 applicationInfo.nativeLibraryDir,
             ).joinToString(":")
-            // Classpath: SK bootstrap (getdown + sk-bootstrap) first, then LWJGL.
             val classpath = listOf(
                 SkInstaller.bootstrapClasspath(this),
                 LwjglInstaller.classpath(this),
             ).filter { it.isNotEmpty() }.joinToString(":")
-            // Re-stage the cacio AWT bridge so a rebuilt jar always propagates.
             val cacioDir = CacioInstaller.stage(this).absolutePath
-            // Activate frenchpress (Steam-login shim) only in Steam mode. An explicit
-            // Play(Web) must do web login even if a Steam refresh token is stored on
-            // disk — and frenchpress's CredentialStore token has priority over the
-            // empty-username web fallback, so it would re-use the token if loaded. Not
-            // putting it on the classpath for Web sidesteps that, non-destructively
-            // (the token is preserved for the next Play(Steam)).
+            // frenchpress only in Steam mode: its stored-token priority would override an explicit Play(Web). Keeping it off the
+            // classpath preserves the token for the next Play(Steam).
             val steam = loginMode == LauncherActivity.LoginMode.Steam
             val frenchpressJar: String
             val credFile: String
@@ -815,17 +716,13 @@ open class GameActivity :
                 frenchpressJar = ""
                 credFile = ""
             }
-            // Writable HOME for the JVM (user.home + java.util.prefs roots, set in
-            // sklauncher.c). Kept outside the getdown-managed sk/ tree so updates
-            // never wipe persisted settings. Pre-create so FileSystemPreferences
-            // (whose failure mode is a missing parent dir) can lock/flush.
+            // Writable HOME for the JVM, outside the getdown-managed sk/ tree so updates never wipe settings; pre-created so
+            // FileSystemPreferences (fails on a missing parent) can lock and flush.
             val home = File(filesDir, "home")
             File(home, ".userPrefs").mkdirs()
             File(home, ".systemPrefs").mkdirs()
-            // Seed default SK prefs (Compatibility + LOW, cull_transients, and
-            // anonymous_logon=false for web-account login) into SK's "projectx" node
-            // on first launch only. Path = userRoot (home/.userPrefs, see
-            // sklauncher.c) + the JDK's appended .java/.userPrefs.
+            // Default SK prefs, seeded into the "projectx" node on first launch only (Compatibility + LOW, cull_transients,
+            // anonymous_logon=false).
             PrefsInstaller.seedDefaults(File(home, ".userPrefs/.java/.userPrefs"))
             val metrics = resources.displayMetrics
             // The game is landscape whatever the screen is while the sign-in is showing.
@@ -850,13 +747,10 @@ open class GameActivity :
                     .takeIf { it > 0 } ?: RamSettings.get(this),
             )
         }
-        // Apply the persisted (or last-set) render scale now that the baseline size
-        // is known. No-ops when already at the target size, so it won't loop on the
-        // surfaceChanged that setFixedSize itself triggers.
+        // No-ops at the target size, so the surfaceChanged that setFixedSize triggers does not loop.
         if (!portraitPhase) applyRenderScale()
     }
 
-    /** Tells the native pass what the settings are; it tells the game its size if that changed. */
     private fun applyGfxConfig() {
         if (fullSurfaceWidth == 0 || fullSurfaceHeight == 0) return
         offscreenPath = GfxSettings.usesOffscreen(renderScale, sharpenPercent, sharpHud, shaderEffects)
@@ -866,7 +760,6 @@ open class GameActivity :
         )
     }
 
-    /** What the game believes its window size is: the buffer itself, or what the offscreen pass reports. */
     private fun gameSize(): Pair<Int, Int> =
         if (offscreenPath && fullSurfaceWidth > 0) {
             GfxSettings.gameSize(fullSurfaceWidth, fullSurfaceHeight, renderScale, sharpHud)
@@ -875,9 +768,8 @@ open class GameActivity :
         }
 
     /**
-     * "Avoid screen edges" keeps the game clear of the camera cutout and rounded corners on the left and right
-     * only. The game keeps the full height: the system bars are hidden in immersive mode, and cropping vertically
-     * would shrink the playfield for no benefit. Live: the editor's Settings page switches it in game.
+     * Keeps the game clear of the camera cutout and rounded corners left and right only: system bars are hidden, so
+     * cropping vertically would shrink the playfield. Live from the editor's Settings page.
      */
     private fun applyAvoidEdges() {
         if (GfxSettings.avoidEdges(this)) {
@@ -887,7 +779,6 @@ open class GameActivity :
                 var left = maxOf(cutout.left, systemBars.left)
                 var right = maxOf(cutout.right, systemBars.right)
 
-                // API 31+: also account for rounded display corners
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                     val windowInsets = view.rootWindowInsets
                     if (windowInsets != null) {
@@ -896,7 +787,7 @@ open class GameActivity :
                         val bottomLeft = windowInsets.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)
                         val bottomRight = windowInsets.getRoundedCorner(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT)
 
-                        // We use a small inset (e.g. radius / 3) to clear rounded corner overlap safely
+                        // A third of the radius clears the corner overlap.
                         val tl = (topLeft?.radius ?: 0) / 3
                         val tr = (topRight?.radius ?: 0) / 3
                         val bl = (bottomLeft?.radius ?: 0) / 3
@@ -923,10 +814,8 @@ open class GameActivity :
         binding.root.post { layoutCursor() }
     }
 
-    // --- the game's own mouse cursor ---
-    // The art is whatever the game selected as its window cursor (NativeBridge.CursorListener). It is drawn at the
-    // game's cursor point, which a touch, a trackpad and an external mouse all move, and only while the setting is on.
-    // Sized in game pixels scaled to the surface, so it keeps the proportions it has in the game's own UI.
+    // The game's own cursor art (NativeBridge.CursorListener), drawn at its cursor point (touch, trackpad and mouse all move
+    // it) while the setting is on, in game pixels scaled to the surface.
     private var cursorBitmap: Bitmap? = null
     private var cursorHotX = 0
     private var cursorHotY = 0
@@ -961,7 +850,6 @@ open class GameActivity :
         layoutCursor()
     }
 
-    /** Size, position and visibility from the art, the last pointer point and the setting. */
     private fun layoutCursor() {
         val view = binding.mouseCursor
         val bitmap = cursorBitmap
@@ -986,7 +874,7 @@ open class GameActivity :
 
     private fun refreshCursorVisible() = layoutCursor()
 
-    /** A mouse brings its own pointer; while the game's cursor is drawn, hide it so there is only one. */
+    /** Hides the mouse's own pointer while the game's cursor is drawn. */
     private fun updateSystemPointer(gameCursorShown: Boolean) {
         val icon = if (gameCursorShown) android.view.PointerIcon.getSystemIcon(this, android.view.PointerIcon.TYPE_NULL) else null
         // Every view that can resolve its own pointer (the clickable chrome buttons would show a hand) and the
@@ -1008,7 +896,6 @@ open class GameActivity :
         }
     }
 
-    /** Top-left corner of what the game fills, clear of the camera cutout and any avoid-edges margin. */
     private fun positionFpsCounter() {
         val cutout = ViewCompat.getRootWindowInsets(binding.root)?.getInsets(WindowInsetsCompat.Type.displayCutout())
         val gap = (3 * resources.displayMetrics.density).toInt()
@@ -1024,9 +911,8 @@ open class GameActivity :
     }
 
     /**
-     * Decouples the framebuffer from the SurfaceView so the game renders at
-     * [renderScale] × the native size and the compositor upscales it — the HUD/UI
-     * grows without a game restart. A scale of 1.0 restores the native buffer.
+     * Decouples the framebuffer from the SurfaceView: the game renders at [renderScale] x native and the compositor upscales,
+     * so the HUD grows without a restart. 1.0 restores the native buffer.
      */
     private fun applyRenderScale() {
         if (fullSurfaceWidth == 0 || fullSurfaceHeight == 0) return
@@ -1042,11 +928,7 @@ open class GameActivity :
         surface.holder.setFixedSize(targetW, targetH)
     }
 
-    /**
-     * Checks, and where possible repairs, what the JVM is about to load. HotSpot skips a
-     * classpath jar it cannot open without a word, and the first sign is then a
-     * NoClassDefFoundError and a game that never starts.
-     */
+    /** HotSpot skips a classpath jar it cannot open silently; the first sign is a NoClassDefFoundError. */
     private fun prelaunchProblem(): String? {
         // Copied again only when the APK changed since (an update must replace them) or a jar no longer opens
         // (a copy killed halfway is a broken jar).
@@ -1082,10 +964,7 @@ open class GameActivity :
         bootHandler.postDelayed(bootWatchdog, BOOT_STALL_MS)
     }
 
-    /**
-     * Says why the game will not start, instead of leaving the overlay on its last status.
-     * [stalled] marks the watchdog case, where the boot may only be slow, so it can keep waiting.
-     */
+    /** [stalled] marks the watchdog case, where the boot may only be slow, so it can keep waiting. */
     private fun failBoot(raw: String, stalled: Boolean = false) {
         // The bootstrap sends the user-facing line first and, when it has one, the error behind it
         // on the next line. Only the first line is shown; both go to the log and the report.
@@ -1171,12 +1050,10 @@ open class GameActivity :
         super.onDestroy()
     }
 
-    // --- NativeBridge.BootListener (called from a JVM/native thread) ---
 
     /**
-     * A boot-phase status update (getdown progress, "Waiting for Steam…"). Arrives
-     * off the UI thread, so it's marshalled onto it before touching views. Ignored
-     * once the overlay has been dismissed, so a late log line can't resurrect it.
+     * Arrives off the UI thread, so it is marshalled onto it. Ignored once the overlay is dismissed: a late log line must
+     * not resurrect it.
      */
     override fun onLaunchStatus(message: String) {
         runOnUiThread {
@@ -1190,12 +1067,10 @@ open class GameActivity :
     override fun onBootFailed(message: String) = failBoot(message)
 
     /**
-     * SK produced its first frame: dismiss the boot overlay so the game shows
      * through. Marshalled onto the UI thread.
      */
     override fun onRenderReady() {
         runOnUiThread {
-            // Slide overlay out to left and mark GONE when done to prevent touch stealing.
             if (dismissing || binding.bootOverlay.visibility != View.VISIBLE) return@runOnUiThread
             dismissing = true
             bootHandler.removeCallbacks(bootWatchdog)
@@ -1211,7 +1086,6 @@ open class GameActivity :
         }
     }
 
-    // --- NativeBridge.SignInListener (called from the JVM login thread) ---
 
     override fun onShowSignIn(url: String, modules: String) {
         runOnUiThread { showSignInDialog(url, modules) }
@@ -1231,7 +1105,6 @@ open class GameActivity :
         }
     }
 
-    /** The sign-in is over: lock to landscape for the game and put the chrome back where it belongs. */
     private fun endPortraitPhase() {
         if (!portraitPhase) return
         portraitPhase = false
@@ -1252,9 +1125,8 @@ open class GameActivity :
     }
 
     /**
-     * The Steam sign-in QR. Steam rotates the challenge while it waits, so a dialog that is
-     * already up only swaps its image and link. Cancel, back and tap-outside all end in
-     * cancelSignIn(): frenchpress notices on its next poll and continues without Steam.
+     * Steam rotates the challenge while waiting, so a dialog already up swaps only its image and link. Cancel, back and
+     * tap-outside all end in cancelSignIn(): frenchpress notices on its next poll and continues without Steam.
      */
     private fun showSignInDialog(url: String, modules: String) {
         val grid = QrModules.parse(modules) ?: run {
@@ -1325,7 +1197,6 @@ open class GameActivity :
         signInForm = null
     }
 
-    // --- Username and password sign-in, for someone with no second device to show the QR to ---
 
     private fun usePasswordSignIn() {
         NativeBridge.setPasswordSignInRequested(true)
@@ -1357,11 +1228,7 @@ open class GameActivity :
         }
     }
 
-    /**
-     * The JVM asks for credentials (detail is why the last ones were refused) or a Steam Guard code.
-     * Nothing typed is kept: the password is cleared once handed over, and only the account name is
-     * remembered, to save retyping it after a refusal.
-     */
+    /** Nothing typed is kept: the password is cleared once handed over; only the account name is remembered. */
     private fun showSignInFormDialog(kind: String, detail: String?, retry: Boolean) {
         if (NativeBridge.signInCancelled()) return
         val shown = signInForm
@@ -1465,8 +1332,8 @@ open class GameActivity :
     }
 
     /**
-     * Straight to the Steam app. A plain VIEW of the https link goes to the default browser unless Steam is set to
-     * open it, so the app is named; with it missing (or not handling the link) the link goes to whatever can open it.
+     * A plain VIEW of the https link goes to the default browser unless Steam is set to open it, so the Steam app is named;
+     * without it the link goes to whatever can open it.
      */
     private fun openSteamApp() {
         val link = Intent(Intent.ACTION_VIEW, Uri.parse(signInUrl))
@@ -1495,7 +1362,6 @@ open class GameActivity :
         private const val SIGN_IN_CHROME_DP = 250
         private const val SIGN_IN_PADDING_DP = 20
 
-        /** One line of at most [max] chars, or null if it is longer or the stream ends first. */
         internal fun readBoundedLine(reader: java.io.Reader, max: Int): String? {
             val line = StringBuilder()
             while (true) {
@@ -1507,7 +1373,6 @@ open class GameActivity :
             }
         }
 
-        // No boot status change for this long means the game is not starting.
         private const val BOOT_STALL_MS = 180_000L
         private const val MEMORY_LOG_INTERVAL_MS = 60_000L
 
@@ -1515,13 +1380,10 @@ open class GameActivity :
         // SOCK_NAME in cpp/xdgopen.c byte-for-byte.
         const val URL_SOCKET_NAME = "com.skarm.launcher.xdgopen"
 
-        // How long the "tap again to open" confirmation stays armed, roughly the
-        // lifetime of the Toast prompt.
         const val URL_CONFIRM_WINDOW_MS = 3000L
 
-        // Repositionable chrome-button positions (fractions of the surface),
-        // persisted per button. The defaults are fixed centres on ESC's line, so the row reads
-        // ESC, gear, Show Controls, keyboard (the iOS port holds the same numbers, GameViewController.m).
+        // Chrome-button positions (surface fractions), persisted per button. Defaults are centres on ESC's line (iOS holds the
+        // same numbers, GameViewController.m).
         private const val CHROME_PREFS = "game_chrome_prefs"
         private const val CHROME_LAYOUT_VERSION_KEY = "layout_version"
         private const val CHROME_LAYOUT_VERSION = 6
@@ -1530,7 +1392,7 @@ open class GameActivity :
         private const val CHROME_CONTROLS_X = 0.3058f
         private const val CHROME_KEYBOARD_X = 0.3563f
 
-        // Movement past this many pixels turns a chrome-button press into a drag
+        // Slop: movement past this turns a chrome press into a drag.
         // rather than a tap.
         private const val CHROME_DRAG_SLOP = 20f
 
@@ -1566,7 +1428,6 @@ open class GameActivity :
 
         const val AXIS_DEADZONE = 0.15f
 
-        /** Maps an Android gamepad keycode to a GLFW button index, or -1. */
         fun gamepadButtonIndex(keyCode: Int): Int = when (keyCode) {
             KeyEvent.KEYCODE_BUTTON_A -> GP_BTN_A
             KeyEvent.KEYCODE_BUTTON_B -> GP_BTN_B
@@ -1587,10 +1448,8 @@ open class GameActivity :
         }
 
         /**
-         * Maps an Android keycode to a GLFW keycode, or -1 if unmapped. GLFW
-         * letter/digit keycodes are uppercase-ASCII; named keys use GLFW's 256+
-         * range. Covers gameplay + text-editing keys; printable chars themselves
-         * arrive separately via unicodeChar so layout/shift is handled for us.
+         * GLFW letter/digit keycodes are uppercase ASCII, named keys use 256+. Printable chars arrive via unicodeChar, so layout
+         * and shift are handled for us. -1 if unmapped.
          */
         fun glfwKeyCode(keyCode: Int): Int = when (keyCode) {
             in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z ->
@@ -1671,7 +1530,7 @@ open class GameActivity :
             else -> -1
         }
 
-        /** Android meta bits -> GLFW modifier bits, matching iOS's glfw_modifiers(). */
+        /** Matches iOS's glfw_modifiers(). */
         fun glfwModifiers(metaState: Int): Int {
             var mods = 0
             if (metaState and KeyEvent.META_SHIFT_ON != 0) mods = mods or 0x0001

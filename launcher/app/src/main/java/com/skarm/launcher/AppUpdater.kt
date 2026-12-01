@@ -16,13 +16,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * GitHub release check and (Android-only) in-place APK install.
- *
- * The API allows 60 unauthenticated requests an hour per IP, so a successful
- * response is cached and reused for [CACHE_TTL_MS] rather than re-fetched on
- * every cold start.
- */
+/** The API allows 60 unauthenticated requests an hour per IP, so a successful response is cached for [CACHE_TTL_MS]. */
 object AppUpdater {
     private const val TAG = "AppUpdater"
     private const val RELEASE_URL = "https://api.github.com/repos/SKonstruct/SKapsule/releases/latest"
@@ -37,7 +31,6 @@ object AppUpdater {
     data class Release(
         val version: String,
         val htmlUrl: String,
-        /** APK asset to download, or null if the release ships no APK. */
         val apkUrl: String?,
     )
 
@@ -62,13 +55,9 @@ object AppUpdater {
     }
 
     /**
-     * The newest release, or null when it cannot be read. [force] skips the six-hour cache, for
-     * when the user asks to check.
-     *
-     * A cached answer belongs to the version that fetched it: after an update the old answer was
-     * written when "latest" was something else, so the launcher called a fresh install a
-     * development build for up to six hours. For the same reason it is also the only fallback when
-     * the network fails, and never for a forced check, which must be able to say it failed.
+     * [force] skips the six-hour cache. A cached answer belongs to the version that fetched it (after an update it made a
+     * fresh install look like a development build), so it is only the fallback when the network fails, and never for a
+     * forced check, which must be able to say it failed.
      */
     suspend fun fetchLatest(context: Context, force: Boolean = false): Release? = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -88,8 +77,7 @@ object AppUpdater {
             Log.w(TAG, "Update check failed", e)
             null
         }
-        // Parsed before it is cached: a captive portal's 200 is not a release and must not
-        // evict a good answer.
+        // Parsed before caching: a captive portal's 200 is not a release and must not evict a good answer.
         val release = fetched?.let(::parseOrNull)
         if (release != null) {
             prefs.edit()
@@ -109,7 +97,6 @@ object AppUpdater {
         null
     }
 
-    /** Numeric parts of two versions compared left to right; a suffix such as "-rc1" is ignored. */
     fun compareVersions(a: String, b: String): Int {
         fun parts(v: String) = v.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
         val ap = parts(a)
@@ -137,7 +124,7 @@ object AppUpdater {
         }
     }
 
-    /** Release links are opened and downloaded, so only GitHub over https is believed. */
+    /** Links are opened and downloaded, so only GitHub over https is believed. */
     private fun isGitHubUrl(url: String): Boolean {
         val uri = try { java.net.URI(url) } catch (e: Exception) { return false }
         return uri.scheme == "https" && uri.host == "github.com"
@@ -161,10 +148,7 @@ object AppUpdater {
         return Release(tag.removePrefix("v"), htmlUrl, apkUrl)
     }
 
-    /**
-     * Downloads the APK and hands it to [PackageInstaller]. The system then shows
-     * its own confirmation prompt; this returns as soon as that prompt is raised.
-     */
+    /** Returns as soon as the system's confirmation prompt is raised. */
     suspend fun downloadAndInstall(
         context: Context,
         release: Release,
@@ -173,7 +157,7 @@ object AppUpdater {
         val apkUrl = release.apkUrl ?: throw IOException("Release has no APK asset")
         val apk = File(context.cacheDir, "update-${release.version}.apk")
         withContext(Dispatchers.IO) {
-            // An earlier attempt's APK (or its .part, from a full disk or a kill) is 90 MB of dead weight.
+            // An earlier attempt's APK or .part is 90 MB of dead weight.
             context.cacheDir.listFiles { f -> f.name.startsWith("update-") }?.forEach { it.delete() }
             try {
                 download(apkUrl, apk, onProgress)
@@ -187,8 +171,7 @@ object AppUpdater {
     }
 
     private fun download(url: String, dest: File, onProgress: (Long, Long) -> Unit) {
-        // Download to a temp file and rename, so an interrupted download never
-        // leaves a truncated APK behind under the final name.
+        // Temp file then rename: an interrupted download never leaves a truncated APK under the final name.
         val tmp = File(dest.absolutePath + ".part")
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             setRequestProperty("User-Agent", "SKapsule-Android")
@@ -244,18 +227,13 @@ object AppUpdater {
                 session.commit(pending.intentSender)
             }
         } catch (e: Exception) {
-            // Closing the handle does not discard the session; without this, repeated
-            // failures pile up against the 50-session-per-installer cap.
+            // Closing the handle keeps the session: repeated failures would pile up against the 50-session cap.
             runCatching { installer.abandonSession(sessionId) }
             throw e
         }
     }
 
-    /**
-     * Registers the receiver that forwards PackageInstaller's "needs user
-     * confirmation" intent to the system installer UI. Returns the receiver so
-     * the caller can unregister it.
-     */
+    /** Forwards PackageInstaller's "needs user confirmation" intent to the system installer UI; the caller unregisters it. */
     fun registerInstallReceiver(context: Context, onFailure: (String) -> Unit): BroadcastReceiver {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
