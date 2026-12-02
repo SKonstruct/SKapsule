@@ -83,6 +83,13 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Fixed
 
+- **Shared logs and crash reports hide more secrets** (keys like `steam_password`, escaped quotes, passwords with spaces),
+  and a log that cannot be scrubbed is dropped instead of shared.
+- **Android's device-to-device transfer no longer copies the Steam sign-in or the logs** to a new phone.
+- **A failed game update shows its error at once.** The launcher waited two minutes for a stall before reporting
+  "the updater stopped responding"; it now reports what the updater failed on straight away.
+- **Mods cannot replace the protected game configs through a different spelling of their path** (`./config/...`,
+  `config//...`, `a/../config/...`).
 - **The right stick turns the player again when Auto rotate player is off.** Strafe was held the whole time, and the
   game keeps the player facing where they are while it is held. It is now held only while the left stick moves the
   player alone; the right stick (and a tap) turn them freely.

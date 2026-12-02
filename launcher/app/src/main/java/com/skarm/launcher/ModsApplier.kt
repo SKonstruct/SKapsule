@@ -526,7 +526,7 @@ object ModsApplier {
                     continue
                 }
 
-                val key = entryName.lowercase()
+                val key = ModsOrder.normalized(entryName)
                 if (checkProtected && key in PROTECTED_FILES) {
                     Log.w(TAG, "Skipping protected file: $entryName")
                     zis.closeEntry()

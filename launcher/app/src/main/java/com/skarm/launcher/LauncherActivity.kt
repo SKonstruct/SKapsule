@@ -461,7 +461,7 @@ class LauncherActivity : AppCompatActivity() {
         val pad = (resources.displayMetrics.density * 20).toInt()
         fun field(hint: Int, value: String, type: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply {
             setHint(hint)
-            inputType = type or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            inputType = InputType.TYPE_CLASS_TEXT or type or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS  // a variation without the class is not a password field
             setText(value)
         }
         val name = field(R.string.servers_name, existing?.name.orEmpty())
@@ -627,6 +627,7 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun setLaunchButtonLoading(loading: Boolean) {
+        binding.btnLaunch.isEnabled = !loading  // a second tap would start a second launch
         if (loading) {
             val spec = CircularProgressIndicatorSpec(this, null).apply {
                 indicatorColors = intArrayOf(Color.WHITE)
@@ -692,6 +693,7 @@ class LauncherActivity : AppCompatActivity() {
                     return@launch
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.w("LauncherActivity", "Could not point the game at the server", e)
                 setLaunchButtonLoading(false)
                 showMessage(R.string.servers_title, getString(R.string.servers_apply_failed, e.message.orEmpty()))
@@ -1025,6 +1027,7 @@ class LauncherActivity : AppCompatActivity() {
                     }
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("LauncherActivity", "Update install failed", e)
                 val offline = CrashReporting.isConnectionProblem(e)
                 if (!offline) CrashReporting.report("update_install_failed", e.toString(), mapOf("version" to release.version))
@@ -1117,6 +1120,7 @@ class LauncherActivity : AppCompatActivity() {
                 ).show()
                 syncModsIfNeeded()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 progressInfo.dialog.dismissSafely()
                 val offline = CrashReporting.isConnectionProblem(e)
                 if (!offline) CrashReporting.report("mods_download_failed", e.toString())
@@ -1171,6 +1175,7 @@ class LauncherActivity : AppCompatActivity() {
                         .show()
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 progressInfo.dialog.dismissSafely()
                 modSyncFailedKey = key
                 if (e !is UserActionException) CrashReporting.report(if (apply) "mods_apply_failed" else "mods_reset_failed", e.toString())
@@ -1201,6 +1206,7 @@ class LauncherActivity : AppCompatActivity() {
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 progressInfo.dialog.dismissSafely()
                 if (e !is UserActionException) CrashReporting.report("mods_remove_failed", e.toString())
                 AlertDialog.Builder(this@LauncherActivity)

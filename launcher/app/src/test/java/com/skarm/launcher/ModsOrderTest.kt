@@ -35,6 +35,12 @@ class ModsOrderTest {
     }
 
     @Test
+    fun aProtectedFileIsProtectedUnderAnyPathSpelling() {
+        assertEquals(0, written("./config/wall.dat", "config//wall.dat", "a/../config/Wall.dat", "\\config\\wall.dat"))
+        assertEquals("config/wall.dat", ModsOrder.normalized("/./Config//wall.dat"))
+    }
+
+    @Test
     fun countsOnlyTheFilesAModWrites() {
         assertEquals(3, written("a.txt", "dir/b.txt", "dir/sub/c.txt"))
         assertEquals("directories", 1, written("dir/", "dir/sub/", "dir/f.txt"))

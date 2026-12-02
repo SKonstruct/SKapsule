@@ -254,7 +254,11 @@ open class GameActivity :
             applyRenderScale()
         }
         binding.touchOverlay.fpsChangeListener = { show -> setFpsVisible(show) }
-        binding.touchOverlay.cursorChangeListener = { refreshCursorVisible() }
+        showCursorSetting = GfxSettings.showCursor(this)
+        binding.touchOverlay.cursorChangeListener = { on ->
+            showCursorSetting = on
+            refreshCursorVisible()
+        }
         binding.touchOverlay.avoidEdgesChangeListener = { applyAvoidEdges() }
         setFpsVisible(GfxSettings.showFps(this))
         binding.root.doOnLayout { positionFpsCounter() }
@@ -850,10 +854,13 @@ open class GameActivity :
         layoutCursor()
     }
 
+    /** [GfxSettings.showCursor], read once: layoutCursor runs on every pointer move and the setting is a file. The overlay's switch updates it. */
+    private var showCursorSetting = true
+
     private fun layoutCursor() {
         val view = binding.mouseCursor
         val bitmap = cursorBitmap
-        val show = GfxSettings.showCursor(this) && cursorSeen && bitmap != null
+        val show = showCursorSetting && cursorSeen && bitmap != null
         view.visibility = if (show) View.VISIBLE else View.GONE
         updateSystemPointer(show)
         if (!show || bitmap == null) return
@@ -1337,6 +1344,7 @@ open class GameActivity :
      */
     private fun openSteamApp() {
         val link = Intent(Intent.ACTION_VIEW, Uri.parse(signInUrl))
+        if (link.data?.scheme !in setOf("https", "steammobile")) return
         try {
             startActivity(Intent(link).setPackage(STEAM_PACKAGE))
         } catch (e: ActivityNotFoundException) {

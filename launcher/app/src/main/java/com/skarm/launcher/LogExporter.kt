@@ -50,11 +50,12 @@ object LogExporter {
         process.waitFor()
         runCatching { appendDiagnostics(context, out) }
             .onFailure { Log.w(TAG, "could not append diagnostics", it) }
-        runCatching {
+        val scrubbed = runCatching {
             out.writeText(LogScrubber.scrub(out.readText(), listOf(context.applicationInfo.dataDir, "/data/data/${context.packageName}")))
-        }.onFailure { Log.w(TAG, "could not scrub the log", it) }
+        }.onFailure { Log.w(TAG, "could not scrub the log", it) }.isSuccess
         prune(context)
-        if (out.length() > 0L) {
+        // Never hand out a log that may still hold tokens, emails or passwords: an unscrubbed one is dropped.
+        if (scrubbed && out.length() > 0L) {
             out
         } else {
             out.delete()

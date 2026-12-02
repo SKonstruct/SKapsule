@@ -8,7 +8,6 @@
     <!-- Android 17 blocks apps that target it from reaching devices on the local network (a private
          server on a PC at home, say) until this is granted; asked for only when such a server is used. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Keeps the :game process alive across the tab-out to the Steam Mobile App
          during sign-in; see SteamAuthService. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -29,6 +28,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.SKLauncher"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="false"
         android:localeConfig="@xml/locales_config"
         android:hardwareAccelerated="true"

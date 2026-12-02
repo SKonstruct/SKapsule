@@ -82,9 +82,14 @@ object CrashReporting {
             // The JVM blocks the main thread through its whole boot: ANR detection would fire on every launch.
             options.isAnrEnabled = false
             options.maxBreadcrumbs = 50
+            appDirs = listOf(app.applicationInfo.dataDir, "/data/data/${app.packageName}")
+            options.beforeBreadcrumb = SentryOptions.BeforeBreadcrumbCallback { crumb, _ ->
+                crumb.message = crumb.message?.let { scrub(it) }
+                crumb
+            }
             options.beforeSend = SentryOptions.BeforeSendCallback { event, _ ->
-                event.message?.let { it.formatted = it.formatted?.let(::scrub) }
-                event.exceptions?.forEach { it.value = it.value?.let(::scrub) }
+                event.message?.let { it.formatted = it.formatted?.let { text -> scrub(text) } }
+                event.exceptions?.forEach { it.value = it.value?.let { text -> scrub(text) } }
                 event
             }
         }
@@ -97,5 +102,8 @@ object CrashReporting {
             ?.substringAfter(':', "main") ?: "main"
 
     /** Redacts what the JVM's output is known to carry (Steam/getdown credentials and tokens, account email, container path). */
-    private fun scrub(text: String): String = LogScrubber.scrub(text)
+    private fun scrub(text: String): String = LogScrubber.scrub(text, appDirs)
+
+    /** The private data dir in both spellings, set in [start]; shown as `<app>` in reports. */
+    @Volatile private var appDirs: List<String> = emptyList()
 }

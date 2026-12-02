@@ -229,6 +229,16 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     private var lastReportedX = 0f
     private var lastReportedY = 0f
 
+    override fun onDetachedFromWindow() {
+        // A rebuilt layout replaces this joystick: finish its aim release now, or it fires later and zeroes the new one's aim.
+        releaseAimTask?.let {
+            removeCallbacks(it)
+            it.run()
+        }
+        releaseAimTask = null
+        super.onDetachedFromWindow()
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         resetKnob()

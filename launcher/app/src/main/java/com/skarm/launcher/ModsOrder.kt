@@ -14,9 +14,22 @@ object ModsOrder {
         entryNames.count { name ->
             !name.endsWith("/") &&
                 !isMetadata(name) &&
-                name.lowercase() !in protectedFiles &&
+                normalized(name) !in protectedFiles &&
                 staysInside(name)
         }
+
+    /** The path a zip entry lands on, lowercase: "./config/x", "config//x" and "a/../config/x" all name config/x. */
+    fun normalized(entryName: String): String {
+        val parts = ArrayDeque<String>()
+        for (part in entryName.replace('\\', '/').split('/')) {
+            when (part) {
+                "", "." -> {}
+                ".." -> parts.removeLastOrNull()
+                else -> parts.addLast(part)
+            }
+        }
+        return parts.joinToString("/").lowercase()
+    }
 
     /** Most files first, then name ignoring case, then exact name; [filesChanged] is read once per mod. */
     fun <T> optimal(mods: List<T>, name: (T) -> String, filesChanged: (T) -> Int): List<T> =

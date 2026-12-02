@@ -12,7 +12,7 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 fun signingSecret(propKey: String, envKey: String): String? =
-    keystoreProps.getProperty(propKey) ?: System.getenv(envKey)
+    (keystoreProps.getProperty(propKey) ?: System.getenv(envKey))?.takeIf { it.isNotBlank() }  // CI exports unset secrets as ""
 
 val ksStoreFile = signingSecret("storeFile", "SK_KEYSTORE_FILE")
 val ksStorePass = signingSecret("storePassword", "SK_KEYSTORE_PASSWORD")
@@ -23,7 +23,7 @@ val hasReleaseSigning = ksStoreFile != null && ksStorePass != null &&
 
 // versionName is the latest reachable git tag (v1.4.0 -> "1.4.0"), so it cannot drift from releases. SK_VERSION_NAME overrides it
 // (CI, shallow clones); with neither it is 0.0.1, which no release is. Tag BEFORE building or the APK reports the prior version.
-val skVersionName: String = System.getenv("SK_VERSION_NAME")
+val skVersionName: String = System.getenv("SK_VERSION_NAME")?.trim()?.removePrefix("v")?.takeIf { it.isNotEmpty() }
     ?: runCatching {
         val exec = providers.exec {
             commandLine("git", "describe", "--tags", "--abbrev=0")
@@ -42,6 +42,7 @@ val skVersionName: String = System.getenv("SK_VERSION_NAME")
 val skVersionCode: Int = System.getenv("SK_VERSION_CODE")?.toIntOrNull()
     ?: Regex("""^(\d+)\.(\d+)\.(\d+)""").find(skVersionName)?.destructured
         ?.let { (major, minor, patch) -> major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt() }
+        ?.coerceAtLeast(1)
     ?: 1
 
 android {

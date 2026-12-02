@@ -47,4 +47,13 @@ class LogScrubberTest {
         val line = "I sklauncher: JVM thread: JNI_CreateJavaVM OK 12345"
         assertEquals(line, LogScrubber.scrub(line))
     }
+
+    @Test
+    fun escapedQuotesPrefixedKeysAndMultiWordEnvPasswords() {
+        assertFalse(LogScrubber.scrub("""{"password":"a\"b secret"}""").contains("secret"))
+        assertEquals("steam_password=[redacted]", LogScrubber.scrub("steam_password=hunter2"))
+        assertEquals("client_secret=[redacted]", LogScrubber.scrub("client_secret: abc"))
+        assertEquals("SK_WEB_PASS=[redacted]", LogScrubber.scrub("SK_WEB_PASS=my secret phrase"))
+        assertEquals("bypass: on", LogScrubber.scrub("bypass: on"))
+    }
 }

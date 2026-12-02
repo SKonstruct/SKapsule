@@ -4,6 +4,7 @@
   Allow cleartext only for SK-owned domains; everything else stays HTTPS-only.
 -->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">spiralknights.com</domain>
         <domain includeSubdomains="true">threerings.net</domain>

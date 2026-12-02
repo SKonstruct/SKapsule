@@ -7,13 +7,16 @@ object LogScrubber {
             "session(?:id)?|auth|cookie|ticket|secret|api[_-]?key"
 
     // "token":"abc" / "password": "abc"
-    private val JSON_SECRET = Regex("(?i)(\"(?:$SECRET_KEYS)\")\\s*:\\s*\"[^\"]*\"")
+    private val JSON_SECRET = Regex("(?i)(\"(?:$SECRET_KEYS)\")\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*\"")
 
     // Authorization: Bearer abc.def  (the generic rule below would stop at "Bearer")
     private val AUTHORIZATION = Regex("(?i)\\b(authorization)\\s*[:=]\\s*(?:(?:bearer|basic)\\s+)?\\S+")
 
-    // token=abc, password: abc, FRENCHPRESS_STEAM_PASS=abc
-    private val KEYED = Regex("(?i)\\b($SECRET_KEYS)\\s*[=:]\\s*\\S+")
+    // The launcher's own credential variables: a password may hold spaces, so the value runs to the end of the line.
+    private val OWN_ENV = Regex("(?i)\\b(FRENCHPRESS_STEAM_USER|FRENCHPRESS_STEAM_PASS|SK_WEB_USER|SK_WEB_PASS)\\s*=[^\\r\\n]*")
+
+    // token=abc, password: abc, steam_password=abc, client_secret: abc (a prefix needs a separator, so "bypass" stays)
+    private val KEYED = Regex("(?i)\\b((?:[a-z0-9]+[_.-])*(?:$SECRET_KEYS))\\s*[=:]\\s*\\S+")
 
     private val EMAIL = Regex("[\\w.+-]+@[\\w-]+\\.[\\w.]{2,}")
     private val STEAM_ID64 = Regex("\\b7656119\\d{10}\\b")
@@ -25,6 +28,7 @@ object LogScrubber {
         return out
             .replace(JSON_SECRET, "$1:\"[redacted]\"")
             .replace(AUTHORIZATION, "$1: [redacted]")
+            .replace(OWN_ENV, "$1=[redacted]")
             .replace(KEYED, "$1=[redacted]")
             .replace(EMAIL, "[redacted-email]")
             .replace(STEAM_ID64, "[steamid]")

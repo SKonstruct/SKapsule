@@ -98,6 +98,7 @@ class FolderProvider : DocumentsProvider() {
 
     override fun renameDocument(documentId: String, displayName: String): String {
         val file = getFileForDocId(documentId)
+        if (file.canonicalPath == baseDir.canonicalPath) throw FileNotFoundException("Cannot rename root")
         val parent = file.parentFile ?: throw FileNotFoundException("Cannot rename root")
         if (!isSafeName(displayName)) throw FileNotFoundException("Invalid name: $displayName")
         val dest = File(parent, displayName)

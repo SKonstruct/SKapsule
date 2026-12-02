@@ -729,6 +729,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(resetDisarm)
         resetDotAnimator?.cancel()
         resetDotAnimator = null
         super.onDetachedFromWindow()
