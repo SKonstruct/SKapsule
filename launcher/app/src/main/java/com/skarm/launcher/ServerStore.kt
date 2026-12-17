@@ -27,8 +27,7 @@ object ServerStore {
         val contentUrl: String = "",
     )
 
-    fun list(context: Context): List<Server> =
-        parse(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LIST, null))
+    fun list(context: Context): List<Server> = parse(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LIST, null))
 
     /** The selected server, or null for Official (also when the selected one was deleted). */
     fun selected(context: Context): Server? {
@@ -125,7 +124,9 @@ object ServerStore {
         if (server.name.isEmpty() || server.name.length > 40) return Problem.NAME
         if (server.name.equals("Official", ignoreCase = true) ||
             others.any { it.id != server.id && it.name.equals(server.name, ignoreCase = true) }
-        ) return Problem.DUPLICATE
+        ) {
+            return Problem.DUPLICATE
+        }
         // The host ends up in a Java properties file and a socket address: no whitespace or '/'.
         if (server.host.isEmpty() || server.host.length > 253 || !HOST.matches(server.host)) return Problem.HOST
         if (server.port !in 1..65535) return Problem.PORT

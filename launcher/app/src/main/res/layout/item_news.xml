@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One event of the home-screen carousel (see LauncherActivity's NewsAdapter): banner, a scrim and
-     the chip, title and body. The whole page is the tap target for the event's link. -->
+<!-- One event of the home-screen carousel (see LauncherActivity's NewsAdapter): banner, the title
+     at the top left with the chip at the top right, and the body along the bottom, all with a text shadow for contrast. The whole page is the tap target for the event's link. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -14,53 +14,56 @@
         android:scaleType="centerCrop"
         android:contentDescription="@string/news_image_description" />
 
-    <!-- Scrim: the banner art is arbitrary, so the text needs its own
-         contrast rather than relying on whatever image arrives. -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#A6000000" />
-
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="horizontal"
         android:padding="12dp">
 
         <TextView
-            android:id="@+id/news_ends_in"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_news_chip"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:paddingTop="3dp"
-            android:paddingBottom="3dp"
-            android:textColor="@color/brand_on_pink"
-            android:textSize="11sp"
-            tools:text="Ends in 8d" />
-
-        <TextView
             android:id="@+id/news_title"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:maxLines="1"
+            android:layout_weight="1"
             android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#E6000000"
+            android:shadowDy="1"
+            android:shadowRadius="6"
             android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold"
             tools:text="Flyin&apos; Higher" />
 
         <TextView
-            android:id="@+id/news_body"
-            android:layout_width="match_parent"
+            android:id="@+id/news_ends_in"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:textColor="#DDDDDD"
-            android:textSize="12sp"
-            tools:text="Brand new AeroTech Mk II Prize Boxes are available." />
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_news_chip"
+            android:paddingStart="10dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="3dp"
+            android:textColor="@color/brand_on_pink"
+            android:textSize="11sp"
+            tools:text="Ends in 8d" />
     </LinearLayout>
+
+    <!-- Bottom margin clears the page dots. -->
+    <TextView
+        android:id="@+id/news_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="32dp"
+        android:shadowColor="#E6000000"
+        android:shadowDy="1"
+        android:shadowRadius="6"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        tools:text="Brand new AeroTech Mk II Prize Boxes are available." />
 </FrameLayout>

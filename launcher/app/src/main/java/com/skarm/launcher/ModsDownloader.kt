@@ -12,6 +12,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+/** The listing was refused (403 or 429): the unauthenticated API allows 60 requests an hour per address. Not a defect, not the network. */
+class GithubLimitedException(code: Int) : UserActionException("GitHub is limiting requests from this connection (HTTP $code). Try again in an hour.")
+
 object ModsDownloader {
     private const val TAG = "ModsDownloader"
     private const val GITHUB_API_URL = "https://api.github.com/repos/SirDank/Spiral-Knights-Modpack/contents/mods"
@@ -19,8 +22,7 @@ object ModsDownloader {
     private const val SYNCED_MANIFEST = ".modpack-synced"
 
     /** One path component, no traversal: the listing is remote data. */
-    internal fun isSafeModName(name: String): Boolean =
-        name.isNotEmpty() && name != "." && name != ".." && '/' !in name && '\\' !in name && '\u0000' !in name
+    internal fun isSafeModName(name: String): Boolean = name.isNotEmpty() && name != "." && name != ".." && '/' !in name && '\\' !in name && '\u0000' !in name
 
     /** The contents API serves files from raw.githubusercontent.com; anything else is not believed. */
     internal fun isTrustedDownloadUrl(url: String): Boolean {
@@ -32,6 +34,10 @@ object ModsDownloader {
         var downloaded: Int = 0,
         var skipped: Int = 0,
         var deleted: Int = 0,
+        /** File name and why it could not be brought up to date; the others still were. */
+        val failed: MutableList<Pair<String, String>> = mutableListOf(),
+        /** Stopped on request: files after the stop were not looked at and nothing was deleted. */
+        var cancelled: Boolean = false,
     )
 
     data class ModFile(
@@ -74,8 +80,7 @@ object ModsDownloader {
     suspend fun checkStatus(modsDir: File): PackStatus = withContext(Dispatchers.IO) {
         val remote = fetchRemoteModsList()
         if (remote.isEmpty()) throw IOException("No mods found in the remote repository.")
-        val synced = runCatching { File(modsDir, SYNCED_MANIFEST).readLines().filter { it.isNotBlank() }.toSet() }
-            .getOrDefault(emptySet())
+        val synced = ModsState.syncedFiles(modsDir)
         val status = packStatus(
             remote,
             synced,
@@ -87,12 +92,20 @@ object ModsDownloader {
             },
         )
         lastStatus = status
+        ModsState.rememberPackFiles(modsDir, remote.map { it.name }.filter { isSafeModName(it) })
         status
     }
 
+    /**
+     * As SKradle's `sync_cancellable`. A mod is claimed (listed in the manifest, so a later sync may delete it) only when this
+     * sync wrote it or an earlier one had; a file that merely matched the pack stays the player's. One failing file is
+     * reported and does not stop the others. [cancel] is asked before each file: the download running then completes,
+     * nothing is deleted and earlier claims are kept.
+     */
     suspend fun sync(
         modsDir: File,
         onProgress: (status: String, current: Int, total: Int) -> Unit,
+        cancel: () -> Boolean = { false },
     ): SyncStats = withContext(Dispatchers.IO) {
         val stats = SyncStats()
 
@@ -106,50 +119,54 @@ object ModsDownloader {
             throw IOException("No mods found in the remote repository.")
         }
 
-        val remoteModsMap = remoteMods.associateBy { it.name }
-
-        // Only mods this app downloaded earlier: the player keeps their own in this folder too (Open Folder invites it).
-        onProgress("Checking local files to remove…", 0, 0)
+        val remoteNames = remoteMods.mapTo(HashSet()) { it.name }
         val manifest = File(modsDir, SYNCED_MANIFEST)
-        val previouslySynced = runCatching { manifest.readLines().filter { it.isNotBlank() }.toSet() }
-            .getOrDefault(emptySet())
-        previouslySynced.forEach { name ->
-            if (isSafeModName(name) && !remoteModsMap.containsKey(name)) {
-                val file = File(modsDir, name)
-                if (file.isFile) {
-                    Log.i(TAG, "Deleting removed mod: $name")
-                    if (file.delete()) stats.deleted++
-                }
-            }
-        }
+        val previouslySynced = ModsState.syncedFiles(modsDir)
+        val owned = java.util.TreeSet<String>()
 
         val total = remoteMods.size
-        remoteMods.forEachIndexed { index, mod ->
+        for ((index, mod) in remoteMods.withIndex()) {
+            if (cancel()) {
+                stats.cancelled = true
+                break
+            }
             val current = index + 1
             val destFile = File(modsDir, mod.name)
-
-            if (destFile.exists() && mod.sha.isNotEmpty()) {
-                onProgress("Checking: ${mod.name}", current, total)
-                try {
-                    val localSha = calculateGitBlobSha(destFile)
-                    if (localSha == mod.sha) {
-                        Log.i(TAG, "Skipping unchanged: ${mod.name}")
-                        stats.skipped++
-                        return@forEachIndexed
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to calculate SHA for ${mod.name}, will re-download", e)
-                }
-            }
-
             onProgress("[$current/$total] ${mod.name}", current, total)
-            downloadFile(mod.downloadUrl, destFile, mod.sha)
-            stats.downloaded++
+            try {
+                if (destFile.isFile && mod.sha.isNotEmpty() && runCatching { calculateGitBlobSha(destFile) == mod.sha }.getOrDefault(false)) {
+                    stats.skipped++
+                    if (mod.name in previouslySynced) owned += mod.name
+                } else {
+                    downloadFile(mod.downloadUrl, destFile, mod.sha)
+                    stats.downloaded++
+                    owned += mod.name
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "Could not bring ${mod.name} up to date", e)
+                stats.failed += mod.name to (e.message ?: e.javaClass.simpleName)
+                if (mod.name in previouslySynced && destFile.exists()) owned += mod.name
+            }
         }
 
-        runCatching { manifest.writeText(remoteMods.joinToString("\n") { it.name }) }
+        if (stats.cancelled) {
+            owned += previouslySynced
+        } else {
+            // Only what an earlier sync wrote and the pack has dropped: the player keeps their own mods in this folder too.
+            previouslySynced.forEach { name ->
+                if (name !in remoteNames) {
+                    val file = File(modsDir, name)
+                    if (file.isFile) {
+                        Log.i(TAG, "Deleting removed mod: $name")
+                        if (file.delete()) stats.deleted++ else owned += name
+                    }
+                }
+            }
+        }
+        runCatching { if (owned.isEmpty()) manifest.delete() else manifest.writeText(owned.joinToString("\n") + "\n") }
             .onFailure { Log.w(TAG, "could not record the synced mods", it) }
-        lastStatus = PackStatus(PackState.CURRENT, 0, 0)
+        if (!stats.cancelled && stats.failed.isEmpty()) lastStatus = PackStatus(PackState.CURRENT, 0, 0)
         stats
     }
 
@@ -163,6 +180,8 @@ object ModsDownloader {
         try {
             conn.connect()
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                // GitHub limits unauthenticated requests per address: the user's network, not a defect.
+                if (conn.responseCode == 403 || conn.responseCode == 429) throw GithubLimitedException(conn.responseCode)
                 throw IOException("GitHub API returned HTTP ${conn.responseCode}")
             }
             val mods = mutableListOf<ModFile>()

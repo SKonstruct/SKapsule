@@ -12,6 +12,7 @@ object SkInstaller {
 
     private const val TAG = "SkInstaller"
     private const val DIR_NAME = "sk"
+    const val REBUILDING_MARKER = ".rsrc_rebuilding"
     private const val MANIFEST_MAX_BYTES = 64 * 1024
     private const val GETDOWN_PRO_ASSET = "sk/getdown-pro.jar"
     private const val SK_BOOTSTRAP_ASSET = "sk/sk-bootstrap.jar"
@@ -29,16 +30,13 @@ object SkInstaller {
         getdownJar(context).absolutePath,
     ).joinToString(":")
 
-    fun isBootstrapped(context: Context): Boolean =
-        isUsableJar(getdownJar(context)) && isUsableJar(bootstrapJar(context)) && manifest(context).isFile
+    fun isBootstrapped(context: Context): Boolean = isUsableJar(getdownJar(context)) && isUsableJar(bootstrapJar(context)) && manifest(context).isFile
 
     /** A copy killed halfway still passes isFile(), and the JVM then skips a jar it cannot open without saying so. */
-    fun isUsableJar(jar: File): Boolean =
-        jar.isFile && jar.length() > 0 &&
-            runCatching { ZipFile(jar).use { it.size() > 0 } }.getOrDefault(false)
+    fun isUsableJar(jar: File): Boolean = jar.isFile && jar.length() > 0 &&
+        runCatching { ZipFile(jar).use { it.size() > 0 } }.getOrDefault(false)
 
-    fun unusableJars(classpath: String): List<File> =
-        classpath.split(":").filter { it.isNotEmpty() }.map(::File).filterNot(::isUsableJar)
+    fun unusableJars(classpath: String): List<File> = classpath.split(":").filter { it.isNotEmpty() }.map(::File).filterNot(::isUsableJar)
 
     /** Temp file, so a kill mid-copy never leaves a truncated file under the final name. */
     private fun stageAsset(context: Context, asset: String, dest: File) {
@@ -61,13 +59,16 @@ object SkInstaller {
      * first one SK's ConfigManager asks for. Refetching replaces the jar, so baked-in locale mods need re-applying.
      */
     fun repairGameJars(context: Context) {
-        val jar = File(codeDir(context), "projectx-config.jar")
+        repairJar(File(codeDir(context), "projectx-config.jar"), "rsrc/config/manager.properties")
+        // A truncated config.jar (a mod apply cut short) would otherwise fail every launch at the connection edit.
+        repairJar(File(codeDir(context), "config.jar"), "deployment.properties")
+    }
+
+    private fun repairJar(jar: File, entry: String) {
         if (!jar.isFile) return
-        val ok = runCatching {
-            ZipFile(jar).use { it.getEntry("rsrc/config/manager.properties") != null }
-        }.getOrDefault(false)
+        val ok = runCatching { ZipFile(jar).use { it.getEntry(entry) != null } }.getOrDefault(false)
         if (ok) return
-        Log.w(TAG, "projectx-config.jar yields no resources; refetching (mods in it need re-applying)")
+        Log.w(TAG, "${jar.name} yields no $entry; refetching (mods in it need re-applying)")
         dropGetdownResource(jar)
     }
 
@@ -78,9 +79,12 @@ object SkInstaller {
      */
     fun repairUnpackedResources(context: Context) {
         val rsrc = File(homeDir(context), "rsrc")
+        val interrupted = File(homeDir(context), REBUILDING_MARKER).delete()
         // A missing canary alone is not enough: if the game moves it, every launch would re-unpack over the user's mods.
-        if (File(rsrc, "ui/hud/default/chatoverlay.dat").exists()) return
-        if (File(rsrc, "ui").list()?.isNotEmpty() == true) return
+        if (!interrupted) {
+            if (File(rsrc, "ui/hud/default/chatoverlay.dat").exists()) return
+            if (File(rsrc, "ui").list()?.isNotEmpty() == true) return
+        }
         var dropped = 0
         rsrc.listFiles { f -> f.name.endsWith(".jarv") }?.forEach { if (it.delete()) dropped++ }
         // crucible.jar is a uresource too, beside rsrc rather than inside it.
@@ -114,8 +118,7 @@ object SkInstaller {
         runCatching { File(context.filesDir, ".staged-$key").writeText(apkStamp(context)) }
     }
 
-    private fun apkStamp(context: Context): String =
-        context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
+    private fun apkStamp(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
 
     fun stageBundledJars(context: Context) {
         val jars = listOf(bootstrapJar(context), getdownJar(context))

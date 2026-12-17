@@ -19,7 +19,7 @@ game itself is bundled in this repository.
 | **Play** | The real desktop client on your device. Gamepad-first, with on-screen touch controls, and a keyboard and mouse when you have them. Sign in with **Web**, or with **Steam** by QR code or your username and password. |
 | **Controls** | **Edit Controls** in the launcher moves, resizes and hides every control, with opacity and resolution. Keep named presets, or export and import a layout as a file that also works on [SKapsule for iOS](https://github.com/SKonstruct/SKapsule-iOS). |
 | **Servers** | Official or your own private servers, saved in one picker. |
-| **Mods** | Download the maintained modpack from the options sidebar; mods apply by themselves when the folder changes, and **Reset Game Files** puts the game's own files back; the button says **Update Modpack** when the pack changed. Mods apply in an automatic order, the broadest first, so a small mod wins over a big one. There is nothing to sort by hand. |
+| **Mods** | A **Mods** page in the options sidebar lists every mod (`.zip`, `.jar`, `.modpack`) with its picture, author, size, type and warnings (built for another game version, files left out, mods that override each other). Switch mods on or off, search and filter, select several to enable, disable or remove, and add files from the system file picker. Presets remember which mods are on; **SirDank's Modpack** is installed and updated there (with Cancel). Mods apply by themselves when the folder or a switch changes, and **Reset Game Files** puts the game's own files back. The order is automatic (the broadest mod first, so a small one wins) unless you turn **Automatic order** off and move mods yourself. |
 | **Graphics** | A resolution slider, **Sharpening**, **Sharp HUD** and an FPS counter, all in the editor's Settings page (**Graphics Settings** in the options sidebar opens it). |
 | **Languages** | English, Arabic, German, Spanish, Estonian, French, Italian, Japanese, Polish, Brazilian Portuguese, Russian and Simplified and Traditional Chinese. See [Translating](#translating). |
 | **Updates and logs** | A banner offers new versions and installs them. **Share Logs** bundles a log with credentials and emails removed, including a memory breakdown for long-session crashes. |
@@ -226,6 +226,9 @@ default), **Sharpening** (0 to 100%, off by default) and **Sharp HUD** (off by d
 **Unlock lower resolutions** lets Resolution go down to 30% (60% otherwise); the game's UI needs Sharp HUD below about 578 px of surface height.
 Sharpening and Sharp HUD draw the game off-screen first; Sharp HUD needs Resolution below 100%, and
 draws the HUD at the screen's full resolution, so the HUD comes out smaller.
+
+For graphics bugs, `adb shell setprop debug.gl4es.trace 1` before the game starts makes gl4es log GL errors, shader and
+framebuffer failures with their call site to logcat (`TRACE` lines, tag `LIBGL`).
 
 ## Editing the touch controls
 

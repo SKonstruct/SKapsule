@@ -34,13 +34,29 @@ class ImeBridgeView @JvmOverloads constructor(
 /** Printable text as key press, char, key release (as a desktop keyboard sends it); backspace/enter/delete as key transitions. No local Editable: SK owns the text-field state. */
 private class SkInputConnection(view: View) : BaseInputConnection(view, false) {
 
+    // Code points typed for the IME's current composing text; a swipe or CJK keyboard resends the whole word each time.
+    private var composingLength = 0
+
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-        text?.codePoints()?.forEach { typeChar(it) }
+        replaceComposing(text)
+        composingLength = 0
         return true
     }
 
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
-        return commitText(text, newCursorPosition)
+        replaceComposing(text)
+        composingLength = text?.let { Character.codePointCount(it, 0, it.length) } ?: 0
+        return true
+    }
+
+    override fun finishComposingText(): Boolean {
+        composingLength = 0
+        return true
+    }
+
+    private fun replaceComposing(text: CharSequence?) {
+        repeat(composingLength) { tapKey(GLFW_KEY_BACKSPACE) }
+        text?.codePoints()?.forEach { if (it == '\n'.code || it == '\r'.code) tapKey(GLFW_KEY_ENTER) else typeChar(it) }
     }
 
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
@@ -53,8 +69,11 @@ private class SkInputConnection(view: View) : BaseInputConnection(view, false) {
         if (event.action != KeyEvent.ACTION_DOWN) return true
         when (event.keyCode) {
             KeyEvent.KEYCODE_DEL -> tapKey(GLFW_KEY_BACKSPACE)
+
             KeyEvent.KEYCODE_FORWARD_DEL -> tapKey(GLFW_KEY_DELETE)
+
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> tapKey(GLFW_KEY_ENTER)
+
             else -> {
                 val u = event.unicodeChar
                 if (u != 0) typeChar(u)

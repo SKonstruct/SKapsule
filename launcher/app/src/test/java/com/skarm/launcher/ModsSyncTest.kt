@@ -5,8 +5,7 @@ import org.junit.Test
 
 /** The same cases run on iOS (Tests/SKModSyncTests.m). */
 class ModsSyncTest {
-    private fun decide(installed: Boolean, mods: String, game: String, sm: String?, sg: String?) =
-        ModsSync.decide(installed, mods, game, sm, sg)
+    private fun decide(installed: Boolean, mods: String, game: String, sm: String?, sg: String?) = ModsSync.decide(installed, mods, game, sm, sg)
 
     @Test fun `no game installed does nothing`() = assertEquals(ModsSyncAction.NONE, decide(false, "a", "j", null, null))
 

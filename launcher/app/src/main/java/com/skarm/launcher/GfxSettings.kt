@@ -14,6 +14,7 @@ object GfxSettings {
     private const val FILE_NAME = "gfx_settings.properties"
     private const val KEY_FPS = "fps"
     private const val KEY_CURSOR = "cursor"
+    private const val KEY_HAPTICS = "haptics"
     private const val KEY_AVOID_EDGES = "avoid_edges"
     private const val KEY_SHARPEN = "sharpen"
     private const val KEY_SHARP_HUD = "hud"
@@ -34,29 +35,29 @@ object GfxSettings {
 
     fun setShowCursor(context: Context, show: Boolean) = write(context, KEY_CURSOR, show.toString())
 
+    fun haptics(context: Context): Boolean = read(context).getProperty(KEY_HAPTICS)?.toBooleanStrictOrNull() ?: true
+
+    fun setHaptics(context: Context, on: Boolean) = write(context, KEY_HAPTICS, on.toString())
+
     /**
      * In this file, not launcher_prefs: the game process switches it from the editor and the launcher reads it across
      * processes. A value saved in launcher_prefs still counts until this one is written.
      */
-    fun avoidEdges(context: Context): Boolean =
-        read(context).getProperty(KEY_AVOID_EDGES)?.toBooleanStrictOrNull()
-            ?: context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE).getBoolean("avoid_screen_edges", false)
+    fun avoidEdges(context: Context): Boolean = read(context).getProperty(KEY_AVOID_EDGES)?.toBooleanStrictOrNull()
+        ?: context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE).getBoolean("avoid_screen_edges", false)
 
     fun setAvoidEdges(context: Context, on: Boolean) = write(context, KEY_AVOID_EDGES, on.toString())
 
-    fun sharpenPercent(context: Context): Int =
-        (read(context).getProperty(KEY_SHARPEN)?.toIntOrNull() ?: 0).coerceIn(0, MAX_SHARPEN)
+    fun sharpenPercent(context: Context): Int = (read(context).getProperty(KEY_SHARPEN)?.toIntOrNull() ?: 0).coerceIn(0, MAX_SHARPEN)
 
-    fun setSharpenPercent(context: Context, percent: Int) =
-        write(context, KEY_SHARPEN, percent.coerceIn(0, MAX_SHARPEN).toString())
+    fun setSharpenPercent(context: Context, percent: Int) = write(context, KEY_SHARPEN, percent.coerceIn(0, MAX_SHARPEN).toString())
 
     fun sharpHud(context: Context): Boolean = read(context).getProperty(KEY_SHARP_HUD)?.toBooleanStrictOrNull() ?: false
 
     fun setSharpHud(context: Context, on: Boolean) = write(context, KEY_SHARP_HUD, on.toString())
 
     /** Off by default and experimental; need OpenGL ES 3 or the depth-texture extensions, else nothing happens. */
-    fun shaderEffects(context: Context): Boolean =
-        read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: false
+    fun shaderEffects(context: Context): Boolean = read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: false
 
     fun setShaderEffects(context: Context, on: Boolean) = write(context, KEY_SHADER_EFFECTS, on.toString())
 
@@ -64,24 +65,24 @@ object GfxSettings {
      * The slider stops at 60%: below about 578 px of surface height the game's UI does not lay out (unless Sharp HUD keeps
      * the HUD full size). This allows 30%.
      */
-    fun unlockLowResolutions(context: Context): Boolean =
-        read(context).getProperty(KEY_UNLOCK_LOW_RES)?.toBooleanStrictOrNull() ?: false
+    fun unlockLowResolutions(context: Context): Boolean = read(context).getProperty(KEY_UNLOCK_LOW_RES)?.toBooleanStrictOrNull() ?: false
 
     fun setUnlockLowResolutions(context: Context, on: Boolean) = write(context, KEY_UNLOCK_LOW_RES, on.toString())
 
     fun sharpHudApplies(scale: Float): Boolean = scale < FULL_SCALE
 
     /** Offscreen when sharpening, Sharp HUD or the shader effects are on, else into a surface the compositor upscales. */
-    fun usesOffscreen(scale: Float, sharpenPercent: Int, sharpHud: Boolean, shaderEffects: Boolean = false): Boolean =
-        sharpenPercent > 0 || (sharpHud && sharpHudApplies(scale)) || shaderEffects
+    fun usesOffscreen(scale: Float, sharpenPercent: Int, sharpHud: Boolean, shaderEffects: Boolean = false): Boolean = sharpenPercent > 0 || (sharpHud && sharpHudApplies(scale)) || shaderEffects
 
     /**
      * The window's size with Sharp HUD (its own full-size layer), else the scene's. The shader effects never change it
      * (skgfx.h, "the size rule").
      */
-    fun gameSize(width: Int, height: Int, scale: Float, sharpHud: Boolean): Pair<Int, Int> =
-        if (sharpHud && sharpHudApplies(scale)) Pair(width, height)
-        else Pair(scaled(width, scale), scaled(height, scale))
+    fun gameSize(width: Int, height: Int, scale: Float, sharpHud: Boolean): Pair<Int, Int> = if (sharpHud && sharpHudApplies(scale)) {
+        Pair(width, height)
+    } else {
+        Pair(scaled(width, scale), scaled(height, scale))
+    }
 
     /** As the native pass rounds it: per mille, half up, at least 1. */
     fun scaled(size: Int, scale: Float): Int {

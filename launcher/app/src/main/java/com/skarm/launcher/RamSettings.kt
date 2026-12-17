@@ -44,6 +44,5 @@ object RamSettings {
             .edit().putInt(KEY, mb.coerceIn(MIN_MB, maxMb(context))).apply()
     }
 
-    private fun activityManager(context: Context) =
-        context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    private fun activityManager(context: Context) = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
 }

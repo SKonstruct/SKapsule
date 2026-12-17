@@ -1,8 +1,8 @@
 package com.skarm.launcher
 
+import com.google.gson.Gson
 import com.skarm.launcher.touch.ControlType
 import com.skarm.launcher.touch.TouchControlManager
-import com.google.gson.Gson
 import com.skarm.launcher.touch.TouchLayoutData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

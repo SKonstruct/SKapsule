@@ -14,10 +14,19 @@ import java.io.FileNotFoundException
 class FolderProvider : DocumentsProvider() {
 
     private lateinit var baseDir: File
+    private lateinit var codeDir: File
 
+    // Only the game folder: the JRE, native libraries and logs sit beside it, and the jars the app executes are hidden below.
     override fun onCreate(): Boolean {
-        baseDir = context?.filesDir ?: return false
+        val ctx = context ?: return false
+        baseDir = SkInstaller.homeDir(ctx).apply { mkdirs() }
+        codeDir = SkInstaller.codeDir(ctx)
         return true
+    }
+
+    private fun hidden(canonicalPath: String): Boolean {
+        val code = codeDir.canonicalPath
+        return isHidden(canonicalPath) || canonicalPath == code || canonicalPath.startsWith(code + File.separator)
     }
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
@@ -52,7 +61,7 @@ class FolderProvider : DocumentsProvider() {
         val parent = getFileForDocId(parentDocumentId)
         val children = parent.listFiles() ?: throw FileNotFoundException("Cannot list directory")
         for (child in children) {
-            if (!isHidden(child.canonicalPath)) includeFile(result, null, child)
+            if (!hidden(child.canonicalPath)) includeFile(result, null, child)
         }
         return result
     }
@@ -75,7 +84,7 @@ class FolderProvider : DocumentsProvider() {
         val parent = getFileForDocId(parentDocumentId)
         if (!isSafeName(displayName)) throw FileNotFoundException("Invalid name: $displayName")
         val newFile = File(parent, displayName)
-        if (isHidden(newFile.canonicalPath)) throw FileNotFoundException("Invalid name: $displayName")
+        if (hidden(newFile.canonicalPath)) throw FileNotFoundException("Invalid name: $displayName")
         if (Document.MIME_TYPE_DIR == mimeType) {
             if (!newFile.mkdir()) throw FileNotFoundException("Failed to create directory")
         } else {
@@ -90,7 +99,7 @@ class FolderProvider : DocumentsProvider() {
             throw FileNotFoundException("Refusing to delete the provider root")
         }
         if (file.isDirectory) {
-            file.deleteRecursively()
+            if (!file.deleteRecursively()) throw FileNotFoundException("Failed to delete folder")
         } else {
             if (!file.delete()) throw FileNotFoundException("Failed to delete file")
         }
@@ -103,7 +112,7 @@ class FolderProvider : DocumentsProvider() {
         if (!isSafeName(displayName)) throw FileNotFoundException("Invalid name: $displayName")
         val dest = File(parent, displayName)
         // renameTo replaces an existing file, which would destroy it without a prompt.
-        if (dest.exists() || isHidden(dest.canonicalPath)) throw FileNotFoundException("Cannot rename to $displayName")
+        if (dest.exists() || hidden(dest.canonicalPath)) throw FileNotFoundException("Cannot rename to $displayName")
         if (!file.renameTo(dest)) throw FileNotFoundException("Failed to rename file")
         return getDocIdForFile(dest)
     }
@@ -113,28 +122,29 @@ class FolderProvider : DocumentsProvider() {
         return getMimeType(file)
     }
 
-    private fun getDocIdForFile(file: File): String {
-        return file.absolutePath
-    }
+    private fun getDocIdForFile(file: File): String = file.absolutePath
 
     private fun getFileForDocId(docId: String): File {
         val file = File(docId)
         // Ids are absolute paths; MANAGE_DOCUMENTS gating limits it to the system picker, but a crafted id must still never name
-                // a path outside the app's storage.
+        // a path outside the app's storage.
         val root = baseDir.canonicalPath
         val path = file.canonicalPath
         if (path != root && !path.startsWith(root + File.separator)) {
             throw FileNotFoundException("Document is outside the provider root: $docId")
         }
-        if (!file.exists() || isHidden(path)) throw FileNotFoundException("File not found: $docId")
+        if (!file.exists() || hidden(path)) throw FileNotFoundException("File not found: $docId")
         return file
     }
 
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean {
         // Tree grants ask this to decide whether a document is reachable from the granted folder;
         // the default says no, which breaks every sub-folder grant.
+        val root = baseDir.canonicalPath
         val parent = File(parentDocumentId).canonicalPath
         val child = File(documentId).canonicalPath
+        fun inside(path: String) = path == root || path.startsWith(root + File.separator)
+        if (!inside(parent) || !inside(child) || hidden(parent) || hidden(child)) return false
         return child == parent || child.startsWith(parent + File.separator)
     }
 
@@ -154,7 +164,7 @@ class FolderProvider : DocumentsProvider() {
         } else if (resolvedFile.canWrite()) {
             flags = flags or Document.FLAG_SUPPORTS_WRITE
         }
-        if (resolvedFile.parentFile?.canWrite() == true) {
+        if (resolvedFile != baseDir && resolvedFile.parentFile?.canWrite() == true) {
             flags = flags or Document.FLAG_SUPPORTS_DELETE
         }
 
@@ -170,16 +180,14 @@ class FolderProvider : DocumentsProvider() {
 
     companion object {
         /** A single file name: no separators, not "." or "..", no NUL. */
-        internal fun isSafeName(name: String): Boolean =
-            name.isNotEmpty() && name != "." && name != ".." &&
-                '/' !in name && '\u0000' !in name
+        internal fun isSafeName(name: String): Boolean = name.isNotEmpty() && name != "." && name != ".." &&
+            '/' !in name && '\u0000' !in name
 
         /**
          * Files other apps must not see even with a folder grant: the saved Steam login and the key
          * that decrypts it (java.util.prefs, node co/frenchpress).
          */
-        internal fun isHidden(canonicalPath: String): Boolean =
-            "/frenchpress" in canonicalPath || canonicalPath.endsWith(".creds")
+        internal fun isHidden(canonicalPath: String): Boolean = "/frenchpress" in canonicalPath || canonicalPath.endsWith(".creds")
 
         private val DEFAULT_ROOT_PROJECTION = arrayOf(
             Root.COLUMN_ROOT_ID,

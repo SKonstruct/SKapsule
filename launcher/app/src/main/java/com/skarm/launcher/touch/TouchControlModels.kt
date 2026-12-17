@@ -70,6 +70,7 @@ object TouchControlManager {
     const val AXIS_RTRIGGER = 5
 
     const val KEY_ESCAPE = 256
+    const val KEY_E = 69
 
     // Render-scale bounds; the default is the minimum, for the largest HUD.
     // 0.6, not 0.5: at half scale a 1080p-tall device gets a 540 px surface and SK's UI stops laying out (character select
@@ -151,6 +152,7 @@ object TouchControlManager {
                 ACTION_BAR_LABELS[node.id]?.let { node.copy(label = it) } ?: node
             }
             if (data.nodes.none { it.id == "btn_attack" }) data.nodes.add(defaultAttackNode())
+            if (data.nodes.none { it.id == "btn_interact" }) data.nodes.add(defaultInteractNode())
             if (data.defaultVersion < DEFAULT_LAYOUT_VERSION) {
                 // Made from an older default: start over from the current one, once.
                 return resetToCurrentDefault(data).also { saveLayout(context, it) }
@@ -186,10 +188,15 @@ object TouchControlManager {
             .apply()
     }
 
-    /** Hold button above Defend: the primary attack as tapping the right stick, for thumbs that skip the stick. Added to older layouts. */
+    /** Hold button above Defend: the primary attack as tapping the right stick, for thumbs that skip the stick. */
     private fun defaultAttackNode() = ControlNode(
         "btn_attack", ControlType.BUTTON, 0.664f, 0.431f,
         buttonCode = AXIS_RTRIGGER, isAxisTrigger = true, label = "Attack",
+    )
+
+    /** E, the game's interact key (The Watch objects), below Strafe. */
+    private fun defaultInteractNode() = ControlNode(
+        "btn_interact", ControlType.BUTTON, ATTACKS_X, 0.83f, keyCode = KEY_E, label = "E",
     )
 
     fun createDefaultLayout(): TouchLayoutData {
@@ -208,6 +215,8 @@ object TouchControlManager {
         layout.nodes.add(ControlNode("btn_esc", ControlType.BUTTON, ESC_X, ESC_Y, keyCode = KEY_ESCAPE, label = "ESC"))
 
         layout.nodes.add(ControlNode("btn_strafe", ControlType.BUTTON, ATTACKS_X, 0.72f, buttonCode = GP_BTN_RIGHT_THUMB, isToggle = true, label = "Strafe"))
+
+        layout.nodes.add(defaultInteractNode())
 
         layout.nodes.add(ControlNode("btn_defend", ControlType.BUTTON, 0.664f, 0.648f, buttonCode = AXIS_LTRIGGER, isAxisTrigger = true, label = "Defend"))
 

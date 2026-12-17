@@ -1,9 +1,9 @@
 package com.skarm.launcher
 
-import java.io.StringReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.StringReader
 
 class UrlRelayTest {
     @Test

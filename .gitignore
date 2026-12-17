@@ -6,3 +6,6 @@ refs/
 .DS_Store
 /build
 /.cache
+
+# Claude Code: personal overrides stay local
+.claude/settings.local.json

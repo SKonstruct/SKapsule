@@ -220,6 +220,8 @@ object NativeBridge {
         val listener = synchronized(signInLock) {
             if (activeSignIn == null) cancelRequested = false
             activeSignIn = url to modules
+            // A refresh the login thread sent before it saw the switch must not replace the password form.
+            if (passwordRequested) return
             activeForm = null
             signInListener
         }
@@ -276,7 +278,7 @@ object NativeBridge {
     }
 
     fun submitSignInCredentials(username: String, password: String) {
-        synchronized(signInLock) { pendingCredentials = "$username\n$password" }
+        synchronized(signInLock) { pendingCredentials = "${username.filter { it != '\n' && it != '\r' }}\n$password" }
     }
 
     fun submitSignInGuardCode(code: String) {

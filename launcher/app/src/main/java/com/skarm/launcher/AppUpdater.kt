@@ -19,6 +19,7 @@ import java.net.URL
 /** The API allows 60 unauthenticated requests an hour per IP, so a successful response is cached for [CACHE_TTL_MS]. */
 object AppUpdater {
     private const val TAG = "AppUpdater"
+    private const val MAX_RELEASE_BYTES = 1024 * 1024
     private const val RELEASE_URL = "https://api.github.com/repos/SKonstruct/SKapsule/releases/latest"
     private const val PREFS_NAME = "launcher_prefs"
     private const val KEY_CACHE_JSON = "update_cache_json"
@@ -34,9 +35,8 @@ object AppUpdater {
         val apkUrl: String?,
     )
 
-    fun skippedVersion(context: Context): String? =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_SKIPPED_VERSION, null)
+    fun skippedVersion(context: Context): String? = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .getString(KEY_SKIPPED_VERSION, null)
 
     private fun installedVersion(context: Context): String? = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -117,8 +117,11 @@ object AppUpdater {
             readTimeout = 10_000
         }
         return try {
-            if (conn.responseCode != 200) null
-            else conn.inputStream.bufferedReader().readText()
+            if (conn.responseCode != 200) {
+                null
+            } else {
+                conn.inputStream.use { it.readCapped(MAX_RELEASE_BYTES) }
+            }
         } finally {
             conn.disconnect()
         }
@@ -127,7 +130,7 @@ object AppUpdater {
     /** Links are opened and downloaded, so only GitHub over https is believed. */
     private fun isGitHubUrl(url: String): Boolean {
         val uri = try { java.net.URI(url) } catch (e: Exception) { return false }
-        return uri.scheme == "https" && uri.host == "github.com"
+        return uri.scheme == "https" && uri.host == "github.com" && uri.path?.startsWith("/SKonstruct/SKapsule/") == true
     }
 
     internal fun parseRelease(body: String): Release? {
@@ -210,7 +213,7 @@ object AppUpdater {
     private fun install(context: Context, apk: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(
-            PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            PackageInstaller.SessionParams.MODE_FULL_INSTALL,
         )
         val sessionId = installer.createSession(params)
         try {
@@ -222,7 +225,7 @@ object AppUpdater {
                 val intent = Intent(INSTALL_ACTION).setPackage(context.packageName)
                 val pending = PendingIntent.getBroadcast(
                     context, sessionId, intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
                 session.commit(pending.intentSender)
             }
@@ -243,17 +246,19 @@ object AppUpdater {
                         confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         confirm?.let { ctx.startActivity(it) }
                     }
+
                     PackageInstaller.STATUS_SUCCESS -> Unit
+
                     else -> onFailure(
                         intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                            ?: "Install failed"
+                            ?: "Install failed",
                     )
                 }
             }
         }
         ContextCompat.registerReceiver(
             context, receiver, IntentFilter(INSTALL_ACTION),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         return receiver
     }

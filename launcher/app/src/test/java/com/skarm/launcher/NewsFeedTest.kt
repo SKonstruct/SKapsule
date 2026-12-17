@@ -34,8 +34,10 @@ class NewsFeedTest {
     @Test
     fun stripsOnlyStructuralTrailingCommas() {
         val input = """{"a":"keep ,} and ,] here","b":[1,2, ],"c":{"d":"\",}",},}"""
-        assertEquals("""{"a":"keep ,} and ,] here","b":[1,2 ],"c":{"d":"\",}"}}""",
-            NewsFeed.stripTrailingCommas(input))
+        assertEquals(
+            """{"a":"keep ,} and ,] here","b":[1,2 ],"c":{"d":"\",}"}}""",
+            NewsFeed.stripTrailingCommas(input),
+        )
         assertFalse(Regex(""",\s*[}\]]""").containsMatchIn(NewsFeed.stripTrailingCommas(payload)))
     }
 
@@ -73,5 +75,12 @@ class NewsFeedTest {
         assertTrue(event.isEndingSoon(now = 9 * day))
         assertFalse(event.isEndingSoon(now = 7 * day))
         assertFalse(event.isEndingSoon(now = 11 * day))
+    }
+
+    @Test
+    fun `a cached banner is stale after thirty days and not before`() {
+        val day = 24L * 3600 * 1000
+        assertFalse(NewsFeed.isStale(lastModifiedMs = 0, nowMs = 30 * day))
+        assertTrue(NewsFeed.isStale(lastModifiedMs = 0, nowMs = 30 * day + 1))
     }
 }

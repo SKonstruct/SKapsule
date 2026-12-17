@@ -167,4 +167,26 @@ class ModsApplierTest {
             home.deleteRecursively()
         }
     }
+
+    @Test
+    fun aJarPlantedInRsrcDoesNotSurviveAnApply() {
+        val home = java.nio.file.Files.createTempDirectory("skhome").toFile()
+        try {
+            val rsrc = File(home, "rsrc").apply { mkdirs() }
+            File(home, "digest2.txt").writeText("rsrc/a.jar = 1\ncode/config.jar = 2\nrsrc/sub/b.jar = 3\n")
+            listOf("a.jar", "a.jarv", "payload.jar", "payload.jarv", "extra.zip", "loose.txt").forEach {
+                File(rsrc, it).writeText("x")
+            }
+
+            val bundles = ModsApplier::class.java.getDeclaredMethod("officialBundles", File::class.java)
+                .apply { isAccessible = true }.invoke(ModsApplier, home)
+            assertEquals(setOf("a.jar"), bundles)
+            ModsApplier::class.java.getDeclaredMethod("purgeDirectory", File::class.java, Set::class.java)
+                .apply { isAccessible = true }.invoke(ModsApplier, rsrc, bundles)
+
+            assertEquals(setOf("a.jar", "a.jarv"), rsrc.list()!!.toSet())
+        } finally {
+            home.deleteRecursively()
+        }
+    }
 }

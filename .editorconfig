@@ -10,10 +10,6 @@ trim_trailing_whitespace = true
 insert_final_newline = true
 max_line_length = off
 
-# Frenchpress project formatting rules (uses 2 spaces)
-[external/frenchpress/**]
-indent_size = 2
-
 # JSON, YAML, and Markdown files
 [*.{json,yml,yaml,md}]
 indent_size = 2

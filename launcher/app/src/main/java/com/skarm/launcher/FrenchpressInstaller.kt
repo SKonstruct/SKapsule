@@ -19,8 +19,15 @@ object FrenchpressInstaller {
     fun jar(context: Context): File = File(homeDir(context), JAR_NAME)
 
     /** FileCredentialStore's file, under the JVM's user.home, outside the getdown sk/ tree so updates cannot wipe it; its presence says whether a first sign-in is needed. */
-    fun credFile(context: Context): File =
-        File(context.filesDir, "home/$DIR_NAME/steam.creds")
+    fun credFile(context: Context): File = File(context.filesDir, "home/$DIR_NAME/steam.creds")
+
+    /** The token, its half-written copy and the AES key that seals it (frenchpress's own prefs node), so signing out leaves nothing usable. */
+    fun clearLogin(context: Context) {
+        val cred = credFile(context)
+        File(cred.path + ".tmp").delete()
+        cred.delete()
+        File(context.filesDir, "home/.userPrefs/.java/.userPrefs/co/frenchpress").deleteRecursively()
+    }
 
     /** Stages frenchpress.jar from assets, unless it already came from this APK, and returns the install dir. */
     fun stage(context: Context): File {

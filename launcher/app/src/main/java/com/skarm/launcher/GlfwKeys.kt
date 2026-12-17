@@ -15,10 +15,16 @@ internal object GlfwKeys {
     /** The key that types [cp] (with Shift where it needs it), or [UNKNOWN] for text that has no key. */
     fun keyFor(cp: Int): Int = when {
         cp in 'a'.code..'z'.code -> 'A'.code + (cp - 'a'.code)
+
         cp in 'A'.code..'Z'.code -> cp
+
         cp in '0'.code..'9'.code -> cp
+
         cp > 0 && cp < 128 && SHIFTED_DIGITS.indexOf(cp.toChar()) >= 0 -> '0'.code + SHIFTED_DIGITS.indexOf(cp.toChar())
-        cp !in 32..126 -> UNKNOWN // toChar() would cut a wider code point down to an ASCII one
+
+        cp !in 32..126 -> UNKNOWN
+
+        // toChar() would cut a wider code point down to an ASCII one
         else -> when (cp.toChar()) {
             ' ' -> 32
             '\'', '"' -> 39
@@ -37,6 +43,5 @@ internal object GlfwKeys {
     }
 
     /** Whether typing [cp] holds Shift on a US keyboard. */
-    fun shifted(cp: Int): Boolean =
-        cp in 'A'.code..'Z'.code || (cp > 0 && cp < 128 && cp.toChar() in "!@#$%^&*()\"<_>?:+{|}~")
+    fun shifted(cp: Int): Boolean = cp in 'A'.code..'Z'.code || (cp > 0 && cp < 128 && cp.toChar() in "!@#$%^&*()\"<_>?:+{|}~")
 }

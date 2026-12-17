@@ -31,7 +31,11 @@ object NewsFeed {
     private const val KEY_CACHE_TIME = "news_cache_time"
     private val CACHE_TTL_MS = TimeUnit.HOURS.toMillis(6)
 
+    private val IMAGE_MAX_AGE_MS = TimeUnit.DAYS.toMillis(30)
     private const val MAX_IMAGE_BYTES = 1024 * 1024
+    private const val MAX_FEED_BYTES = 256 * 1024
+    private const val MAX_IMAGE_SIDE = 4096
+    private const val MAX_IMAGE_PIXELS = 8_000_000L
 
     const val ROTATE_INTERVAL_MS = 8_000L
 
@@ -46,8 +50,7 @@ object NewsFeed {
         val startsAt: Long,
         val endsAt: Long,
     ) {
-        fun isEndingSoon(now: Long = System.currentTimeMillis()): Boolean =
-            endsAt != 0L && startsAt <= now && now < endsAt && endsAt - now < ENDING_SOON_MS
+        fun isEndingSoon(now: Long = System.currentTimeMillis()): Boolean = endsAt != 0L && startsAt <= now && now < endsAt && endsAt - now < ENDING_SOON_MS
     }
 
     suspend fun fetch(context: Context): List<Event> = withContext(Dispatchers.IO) {
@@ -81,7 +84,7 @@ object NewsFeed {
             readTimeout = 10_000
         }
         return try {
-            if (conn.responseCode != 200) null else conn.inputStream.bufferedReader().readText()
+            if (conn.responseCode != 200) null else conn.inputStream.use { it.readCapped(MAX_FEED_BYTES) }
         } finally {
             conn.disconnect()
         }
@@ -102,14 +105,22 @@ object NewsFeed {
         val listed = server.optJSONArray("events")
         val events = (0 until (listed?.length() ?: 0))
             .mapNotNull { listed!!.optJSONObject(it) }
-            .mapNotNull { event(it.optString("banner"), it.optString("content"), it.optString("link"),
-                it.optString("startsAt"), it.optString("endsAt")) }
+            .mapNotNull {
+                event(
+                    it.optString("banner"), it.optString("content"), it.optString("link"),
+                    it.optString("startsAt"), it.optString("endsAt"),
+                )
+            }
             .filter { it.endsAt == 0L || it.endsAt > now }
         if (events.isNotEmpty()) return events
 
-        return listOfNotNull(event(server.optString("defaultEventBanner"),
-            server.optString("defaultEventContent"), server.optString("defaultEventLink"),
-            server.optString("defaultEventStartsAt"), server.optString("defaultEventEndsAt")))
+        return listOfNotNull(
+            event(
+                server.optString("defaultEventBanner"),
+                server.optString("defaultEventContent"), server.optString("defaultEventLink"),
+                server.optString("defaultEventStartsAt"), server.optString("defaultEventEndsAt"),
+            ),
+        )
     }
 
     /**
@@ -177,15 +188,23 @@ object NewsFeed {
         }
     }
 
-    suspend fun image(context: Context, url: String, reqWidth: Int): Bitmap? =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val dir = File(context.cacheDir, "news").apply { mkdirs() }
-                val file = File(dir, url.hashCode().toUInt().toString(16) + ".img")
-                if (!file.exists()) download(url, file)
-                decode(file, reqWidth)
-            }.getOrElse { Log.w(TAG, "banner image failed", it); null }
-        }
+    suspend fun image(context: Context, url: String, reqWidth: Int): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = File(context.cacheDir, "news").apply { mkdirs() }
+            val file = File(dir, url.hashCode().toUInt().toString(16) + ".img")
+            if (!file.exists()) {
+                download(url, file)
+            } else if (isStale(file.lastModified(), System.currentTimeMillis())) {
+                // A picture can change behind the same address; if looking again fails, the old one stays.
+                runCatching { download(url, file) }
+                    .onFailure { Log.w(TAG, "banner refresh failed, keeping the cached one", it) }
+            }
+            decode(file, reqWidth)
+        }.getOrElse { Log.w(TAG, "banner image failed", it); null }
+    }
+
+    /** A cached banner older than a month is fetched again. */
+    internal fun isStale(lastModifiedMs: Long, nowMs: Long): Boolean = nowMs - lastModifiedMs > IMAGE_MAX_AGE_MS
 
     private fun download(url: String, dest: File) {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -223,7 +242,13 @@ object NewsFeed {
     private fun decode(file: File, reqWidth: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
-        if (bounds.outWidth <= 0) return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        // A tiny file can still declare a huge canvas.
+        if (bounds.outWidth > MAX_IMAGE_SIDE || bounds.outHeight > MAX_IMAGE_SIDE ||
+            bounds.outWidth.toLong() * bounds.outHeight > MAX_IMAGE_PIXELS
+        ) {
+            return null
+        }
 
         var sample = 1
         while (reqWidth > 0 && bounds.outWidth / sample > reqWidth * 2) sample *= 2
@@ -232,4 +257,17 @@ object NewsFeed {
             BitmapFactory.Options().apply { inSampleSize = sample },
         )
     }
+}
+
+/** The feeds read with this arrive over unauthenticated or third-party links, so their size is bounded. */
+internal fun java.io.InputStream.readCapped(max: Int): String {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) break
+        if (out.size() + read > max) throw java.io.IOException("response over $max bytes")
+        out.write(buffer, 0, read)
+    }
+    return out.toString("UTF-8")
 }

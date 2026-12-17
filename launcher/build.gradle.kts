@@ -11,8 +11,8 @@ spotless {
             "../external/bootstrap/src/**/*.java",
             "../external/frenchpress/src/**/*.java",
         )
-        // Google Java Format with AOSP style (which is closer to standard spacing)
-        googleJavaFormat().aosp()
+        // 120 columns, short lambdas and chains kept on one line.
+        palantirJavaFormat("2.103.0")
     }
 
     kotlin {

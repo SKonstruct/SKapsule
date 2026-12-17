@@ -203,8 +203,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     /** The view is the larger square zone the stick moves in, so the overlay says how big the stick inside it is. */
     var stickRadius = 0f
 
-    private fun radius(): Float =
-        if (stickRadius > 0f) stickRadius else min(width, height) / 2f
+    private fun radius(): Float = if (stickRadius > 0f) stickRadius else min(width, height) / 2f
 
     // Stick centre inside the view: the middle at rest, then wherever the thumb lands.
     private var baseX = 0f
@@ -300,6 +299,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                     if (sqrt((dx * dx + dy * dy).toDouble()) <= radius) {
                         isDragging = true
                         pointerId = event.getPointerId(pointerIndex)
+                        Haptics.engage(this)
 
                         releaseAimTask?.let { removeCallbacks(it) }
 
@@ -318,6 +318,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                     }
                 }
             }
+
             MotionEvent.ACTION_MOVE -> {
                 if (isDragging) {
                     val index = event.findPointerIndex(pointerId)
@@ -326,11 +327,13 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                     }
                 }
             }
+
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (isDragging && event.getPointerId(pointerIndex) == pointerId) {
                     release()
                 }
             }
+
             // A cancel (system gesture, rebuild, edit mode) carries no meaningful pointer: release unconditionally or the drag and RT charge stay asserted.
             MotionEvent.ACTION_CANCEL -> {
                 if (isDragging) release()
@@ -352,7 +355,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     private fun updateKnob(x: Float, y: Float) {
         val radius = radius()
         val maxDist = radius * 0.6f
-        if (maxDist <= 0f) return  // degenerate bounds would push NaN into the axis
+        if (maxDist <= 0f) return // degenerate bounds would push NaN into the axis
 
         var dx = x - baseX
         var dy = y - baseY
@@ -491,16 +494,23 @@ class TouchButtonView(context: Context, node: ControlNode) : BaseTouchControl(co
                 isPressedState = true
                 if (node.isToggle) {
                     isToggledOn = !isToggledOn
+                    Haptics.toggle(this, isToggledOn)
                     reportInput(isToggledOn)
                 } else {
+                    Haptics.press(this)
                     reportInput(true)
                 }
                 invalidate()
                 return true
             }
+
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 isPressedState = false
                 if (!node.isToggle) {
+                    reportInput(false)
+                } else if (action == MotionEvent.ACTION_CANCEL && isToggledOn) {
+                    // The latch has no later release: a cancel (controls hidden, edit mode, layout reset) would leave it held.
+                    isToggledOn = false
                     reportInput(false)
                 }
                 invalidate()
@@ -508,6 +518,14 @@ class TouchButtonView(context: Context, node: ControlNode) : BaseTouchControl(co
             }
         }
         return false
+    }
+
+    /** For a toggle the screen is about to hide: its latch has no later tap to release it. */
+    fun clearToggle() {
+        if (!isToggledOn) return
+        isToggledOn = false
+        reportInput(false)
+        invalidate()
     }
 
     private fun reportInput(pressed: Boolean) {

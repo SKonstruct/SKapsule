@@ -53,11 +53,20 @@ object ModsSync {
             .apply()
     }
 
-    internal fun modsFingerprint(gameHome: File): String =
-        File(gameHome, "mods").listFiles { f -> f.isFile && (f.name.endsWith(".zip") || f.name.endsWith(".modpack")) }
-            .orEmpty()
-            .sortedBy { it.name }
-            .joinToString("|") { "${it.name}:${it.length()}:${it.lastModified() / 1000}" }
+    /**
+     * The mods apply would take (switched on, `.zip`, `.jar` or `.modpack`) by name, size and time, plus the player's own order
+     * when one is in use, so a switch or a reorder is a change too. Switching every mod off leaves "" (restore once). A damaged
+     * state file reads as everything plus "?", which differs from any saved one and makes apply report it.
+     */
+    internal fun modsFingerprint(gameHome: File): String {
+        val dir = File(gameHome, "mods")
+        val state = runCatching { ModsState.read(dir) }.getOrNull()
+        val files = ModsState.modFiles(dir).filter { state == null || it.name !in state.disabled }
+        if (files.isEmpty()) return ""
+        val list = files.sortedBy { it.name }.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified() / 1000}" }
+        val order = ModsState.orderStamp(dir)
+        return if (order.isEmpty()) list else "$list#$order"
+    }
 
     /** Not the jars: a private-server choice rewrites config.jar after every apply. */
     internal fun gameFingerprint(gameHome: File): String {

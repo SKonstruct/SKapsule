@@ -9,8 +9,8 @@ import java.io.File
  * Saved layouts by name; the built-in default ([TouchControlManager.createDefaultLayout]) is never stored or deleted.
  *
  * Apart from the live layout (`touch_controls_prefs`), so Reset and edits never touch a preset. Opened from both processes and
-  * SharedPreferences is cached per process, so this is a plain file read fresh and replaced atomically. Entries are stored in the
-  * export format and re-validated through [TouchLayoutShare.parse] on every read: a corrupt one is skipped, never applied.
+ * SharedPreferences is cached per process, so this is a plain file read fresh and replaced atomically. Entries are stored in the
+ * export format and re-validated through [TouchLayoutShare.parse] on every read: a corrupt one is skipped, never applied.
  */
 class TouchLayoutPresets(context: Context) {
     private val file = File(context.applicationContext.filesDir, FILE_NAME)

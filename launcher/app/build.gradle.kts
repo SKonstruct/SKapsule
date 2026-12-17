@@ -11,8 +11,7 @@ val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-fun signingSecret(propKey: String, envKey: String): String? =
-    (keystoreProps.getProperty(propKey) ?: System.getenv(envKey))?.takeIf { it.isNotBlank() }  // CI exports unset secrets as ""
+fun signingSecret(propKey: String, envKey: String): String? = (keystoreProps.getProperty(propKey) ?: System.getenv(envKey))?.takeIf { it.isNotBlank() } // CI exports unset secrets as ""
 
 val ksStoreFile = signingSecret("storeFile", "SK_KEYSTORE_FILE")
 val ksStorePass = signingSecret("storePassword", "SK_KEYSTORE_PASSWORD")
@@ -49,7 +48,7 @@ android {
     namespace = "com.skarm.launcher"
     compileSdk = 37
     // One toolchain for the app's cmake and the submodule scripts. openal-soft's C++20 ranges need Clang 19+ (NDK 27's Clang 18
-        // miscompiles them), and it gives 16 KB-aligned .so by default. Keep in sync with NDK_VERSION in .github/workflows/build-apk.yml.
+    // miscompiles them), and it gives 16 KB-aligned .so by default. Keep in sync with NDK_VERSION in .github/workflows/build-apk.yml.
     ndkVersion = "30.0.14904198"
 
     defaultConfig {

@@ -15,15 +15,13 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.system.Os
-import android.util.Log
 import android.text.InputType
+import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
-import kotlin.math.ceil
-import kotlin.math.floor
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -47,6 +45,8 @@ import com.skarm.launcher.touch.TouchControlManager
 import java.io.File
 import java.io.IOException
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -164,6 +164,7 @@ open class GameActivity :
                     startY = v.y
                     moved = false
                 }
+
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
@@ -174,16 +175,22 @@ open class GameActivity :
                         v.y = (startY + dy).coerceIn(0f, (parent.height - v.height).toFloat())
                     }
                 }
+
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
                         saveChromePosition(v)
                     } else {
                         when (v.id) {
                             binding.btnEditLayout.id -> binding.touchOverlay.toggleEditMode()
+
                             binding.btnKeyboard.id -> toggleSoftKeyboard()
+
+                            binding.btnToggleControls.id ->
+                                refreshControlsToggleIcon(binding.touchOverlay.toggleControlsEnabled())
                         }
                     }
                 }
+
                 MotionEvent.ACTION_CANCEL -> if (moved) saveChromePosition(v)
             }
             return true
@@ -205,7 +212,10 @@ open class GameActivity :
         enableImmersiveMode()
 
         binding = ActivityGameBinding.inflate(layoutInflater)
+        EventTheme.Kind.entries.firstOrNull { it.name == intent.getStringExtra(LauncherActivity.EXTRA_EVENT_THEME) }
+            ?.let { binding.bootBg.setImageResource(it.boot) }
         setContentView(binding.root)
+        binding.bootLogo.playIntro { binding.bootLogo.startLoop() }
 
         surface = binding.gameSurface
 
@@ -339,8 +349,9 @@ open class GameActivity :
     /** Overlay-space coordinates: translate (Avoid screen edges insets the surface) then scale (setFixedSize buffer). */
     private fun pushCursorTouch(action: Int, overlayX: Float, overlayY: Float, button: Int) {
         placeCursor(overlayX, overlayY)
-        val viewX = overlayX - surface.left
-        val viewY = overlayY - surface.top
+        // Edge margins leave touches outside the surface, which would reach the game as negative coordinates.
+        val viewX = (overlayX - surface.left).coerceIn(0f, surface.width.toFloat())
+        val viewY = (overlayY - surface.top).coerceIn(0f, surface.height.toFloat())
         val (gameWidth, gameHeight) = gameSize()
         val sx = if (surface.width > 0 && gameWidth > 0) gameWidth.toFloat() / surface.width else 1f
         val sy = if (surface.height > 0 && gameHeight > 0) gameHeight.toFloat() / surface.height else 1f
@@ -352,7 +363,6 @@ open class GameActivity :
             MotionEvent.ACTION_UP -> NativeBridge.onTouchEvent(TOUCH_UP, x, y, button)
         }
     }
-
 
     private fun refreshGamepadPresence() {
         val present = InputDevice.getDeviceIds().any { id ->
@@ -419,6 +429,7 @@ open class GameActivity :
                 }
                 if (printable) NativeBridge.onCharInput(ch)
             }
+
             KeyEvent.ACTION_UP -> {
                 if (glfwKey >= 0) NativeBridge.onKeyEvent(glfwKey, 0, glfwModifiers(event.metaState))
             }
@@ -439,8 +450,10 @@ open class GameActivity :
         }
         // A button change while another is held is not a touch event: the only place a held pair's second button shows up.
         if (event.isFromSource(InputDevice.SOURCE_MOUSE) &&
-            (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS ||
-                event.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE)
+            (
+                event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS ||
+                    event.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE
+                )
         ) {
             binding.touchOverlay.onMouseButtonChange(event.buttonState, event.x, event.y)
             return true
@@ -514,7 +527,6 @@ open class GameActivity :
             controller.show(WindowInsetsCompat.Type.ime())
         }
     }
-
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setChromeEditMode(editing: Boolean) {
@@ -658,8 +670,7 @@ open class GameActivity :
         }
     }
 
-    private fun shouldOpenNow(url: String): Boolean =
-        url == pendingUrl && SystemClock.uptimeMillis() - pendingAtMs < URL_CONFIRM_WINDOW_MS
+    private fun shouldOpenNow(url: String): Boolean = url == pendingUrl && SystemClock.uptimeMillis() - pendingAtMs < URL_CONFIRM_WINDOW_MS
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         NativeBridge.onSurfaceCreated(holder.surface)
@@ -764,12 +775,11 @@ open class GameActivity :
         )
     }
 
-    private fun gameSize(): Pair<Int, Int> =
-        if (offscreenPath && fullSurfaceWidth > 0) {
-            GfxSettings.gameSize(fullSurfaceWidth, fullSurfaceHeight, renderScale, sharpHud)
-        } else {
-            Pair(currentBufferWidth, currentBufferHeight)
-        }
+    private fun gameSize(): Pair<Int, Int> = if (offscreenPath && fullSurfaceWidth > 0) {
+        GfxSettings.gameSize(fullSurfaceWidth, fullSurfaceHeight, renderScale, sharpHud)
+    } else {
+        Pair(currentBufferWidth, currentBufferHeight)
+    }
 
     /**
      * Keeps the game clear of the camera cutout and rounded corners left and right only: system bars are hidden, so
@@ -953,8 +963,11 @@ open class GameActivity :
         val bad = SkInstaller.unusableJars(SkInstaller.bootstrapClasspath(this)) +
             SkInstaller.unusableJars(lwjgl)
         if (bad.isEmpty() && lwjgl.isNotEmpty()) return null
-        Log.e(TAG, "Unusable classpath jars: " + bad.joinToString { "${it.name} (${it.length()} bytes)" } +
-            if (lwjgl.isEmpty()) " [no LWJGL jars staged]" else "")
+        Log.e(
+            TAG,
+            "Unusable classpath jars: " + bad.joinToString { "${it.name} (${it.length()} bytes)" } +
+                if (lwjgl.isEmpty()) " [no LWJGL jars staged]" else "",
+        )
         // The launcher unpacks LWJGL again the next time it starts.
         LwjglInstaller.invalidate(this)
         return getString(R.string.boot_error_files)
@@ -1004,8 +1017,8 @@ open class GameActivity :
             bootHandler.removeCallbacks(bootWatchdog)
             Log.e(TAG, "Boot failed: $reported")
             binding.bootStatus.text = message
-            // A stall with no connection is the user's network, not a fault in the game's updater.
-            if (!stalled || isOnline()) CrashReporting.report(if (stalled) "boot_timeout" else "boot_failed", reported)
+            // A boot that fails or stalls with no connection is the user's network, not a fault in the game's updater.
+            if (isOnline()) CrashReporting.report(if (stalled) "boot_timeout" else "boot_failed", reported)
             val builder = AlertDialog.Builder(this)
                 .setTitle(R.string.boot_failed_title)
                 .setMessage(message)
@@ -1025,6 +1038,19 @@ open class GameActivity :
                     LogExporter.captureAndShare(this)
                 }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        bootHandler.removeCallbacks(memoryLogger)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (jvmKicked) {
+            bootHandler.removeCallbacks(memoryLogger)
+            bootHandler.postDelayed(memoryLogger, MEMORY_LOG_INTERVAL_MS)
         }
     }
 
@@ -1057,7 +1083,6 @@ open class GameActivity :
         super.onDestroy()
     }
 
-
     /**
      * Arrives off the UI thread, so it is marshalled onto it. Ignored once the overlay is dismissed: a late log line must
      * not resurrect it.
@@ -1078,6 +1103,8 @@ open class GameActivity :
      */
     override fun onRenderReady() {
         runOnUiThread {
+            // A sign-in that ended without hideSignIn (failed, timed out, fell through to web logon) would keep the screen portrait.
+            endPortraitPhase()
             if (dismissing || binding.bootOverlay.visibility != View.VISIBLE) return@runOnUiThread
             dismissing = true
             bootHandler.removeCallbacks(bootWatchdog)
@@ -1092,7 +1119,6 @@ open class GameActivity :
                 .withEndAction { binding.bootOverlay.visibility = View.GONE }
         }
     }
-
 
     override fun onShowSignIn(url: String, modules: String) {
         runOnUiThread { showSignInDialog(url, modules) }
@@ -1119,8 +1145,15 @@ open class GameActivity :
         // rotation has laid the views out.
         binding.root.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
-                v: View, left: Int, top: Int, right: Int, bottom: Int,
-                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+                v: View,
+                left: Int,
+                top: Int,
+                right: Int,
+                bottom: Int,
+                oldLeft: Int,
+                oldTop: Int,
+                oldRight: Int,
+                oldBottom: Int,
             ) {
                 if (right - left > bottom - top) {
                     v.removeOnLayoutChangeListener(this)
@@ -1204,7 +1237,6 @@ open class GameActivity :
         signInForm = null
     }
 
-
     private fun usePasswordSignIn() {
         NativeBridge.setPasswordSignInRequested(true)
         showSignInFormDialog("credentials", null, false)
@@ -1242,7 +1274,9 @@ open class GameActivity :
         // The user's own tap already put the form up; the JVM's answer to it must not wipe what they typed.
         if (shown != null && shown.kind == kind && detail == null && !retry &&
             signInDialog?.isShowing == true && (shown.code ?: shown.password)?.isEnabled == true
-        ) return
+        ) {
+            return
+        }
         shown?.username?.text?.toString()?.let { signInUsernameText = it }
         signInDialog?.dismiss()
         signInDialog = null
@@ -1256,24 +1290,36 @@ open class GameActivity :
             imeOptions = action or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             maxLines = 1
         }
-        val username = if (guard) null else field(
-            R.string.steam_signin_username,
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
-            EditorInfo.IME_ACTION_NEXT,
-        ).apply {
-            setAutofillHints(View.AUTOFILL_HINT_USERNAME)
-            setText(signInUsernameText)
+        val username = if (guard) {
+            null
+        } else {
+            field(
+                R.string.steam_signin_username,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                EditorInfo.IME_ACTION_NEXT,
+            ).apply {
+                setAutofillHints(View.AUTOFILL_HINT_USERNAME)
+                setText(signInUsernameText)
+            }
         }
-        val password = if (guard) null else field(
-            R.string.steam_signin_password,
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
-            EditorInfo.IME_ACTION_GO,
-        ).apply { setAutofillHints(View.AUTOFILL_HINT_PASSWORD) }
-        val code = if (!guard) null else field(
-            R.string.steam_signin_code_hint,
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
-            EditorInfo.IME_ACTION_GO,
-        )
+        val password = if (guard) {
+            null
+        } else {
+            field(
+                R.string.steam_signin_password,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                EditorInfo.IME_ACTION_GO,
+            ).apply { setAutofillHints(View.AUTOFILL_HINT_PASSWORD) }
+        }
+        val code = if (!guard) {
+            null
+        } else {
+            field(
+                R.string.steam_signin_code_hint,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                EditorInfo.IME_ACTION_GO,
+            )
+        }
         val refused = retry || (!guard && detail != null)
         val message = TextView(signInTheme).apply {
             text = signInFormMessage(kind, detail, retry)
@@ -1462,79 +1508,148 @@ open class GameActivity :
         fun glfwKeyCode(keyCode: Int): Int = when (keyCode) {
             in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z ->
                 'A'.code + (keyCode - KeyEvent.KEYCODE_A)
+
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 ->
                 '0'.code + (keyCode - KeyEvent.KEYCODE_0)
+
             KeyEvent.KEYCODE_SPACE -> 32
+
             KeyEvent.KEYCODE_APOSTROPHE -> 39
+
             KeyEvent.KEYCODE_COMMA -> 44
+
             KeyEvent.KEYCODE_MINUS -> 45
+
             KeyEvent.KEYCODE_PERIOD -> 46
+
             KeyEvent.KEYCODE_SLASH -> 47
+
             KeyEvent.KEYCODE_SEMICOLON -> 59
+
             KeyEvent.KEYCODE_EQUALS -> 61
+
             KeyEvent.KEYCODE_LEFT_BRACKET -> 91
+
             KeyEvent.KEYCODE_BACKSLASH -> 92
+
             KeyEvent.KEYCODE_RIGHT_BRACKET -> 93
+
             KeyEvent.KEYCODE_GRAVE -> 96
+
             KeyEvent.KEYCODE_ESCAPE -> 256
+
             KeyEvent.KEYCODE_ENTER -> 257
+
             KeyEvent.KEYCODE_NUMPAD_ENTER -> 257
+
             KeyEvent.KEYCODE_TAB -> 258
-            KeyEvent.KEYCODE_DEL -> 259 // GLFW_KEY_BACKSPACE
+
+            KeyEvent.KEYCODE_DEL -> 259
+
+            // GLFW_KEY_BACKSPACE
             KeyEvent.KEYCODE_INSERT -> 260
-            KeyEvent.KEYCODE_FORWARD_DEL -> 261 // GLFW_KEY_DELETE
+
+            KeyEvent.KEYCODE_FORWARD_DEL -> 261
+
+            // GLFW_KEY_DELETE
             KeyEvent.KEYCODE_DPAD_RIGHT -> 262
+
             KeyEvent.KEYCODE_DPAD_LEFT -> 263
+
             KeyEvent.KEYCODE_DPAD_DOWN -> 264
+
             KeyEvent.KEYCODE_DPAD_UP -> 265
+
             KeyEvent.KEYCODE_PAGE_UP -> 266
+
             KeyEvent.KEYCODE_PAGE_DOWN -> 267
+
             KeyEvent.KEYCODE_MOVE_HOME -> 268
+
             KeyEvent.KEYCODE_MOVE_END -> 269
+
             KeyEvent.KEYCODE_SHIFT_LEFT -> 340
+
             KeyEvent.KEYCODE_CTRL_LEFT -> 341
+
             KeyEvent.KEYCODE_ALT_LEFT -> 342
+
             KeyEvent.KEYCODE_SHIFT_RIGHT -> 344
+
             KeyEvent.KEYCODE_CTRL_RIGHT -> 345
+
             KeyEvent.KEYCODE_ALT_RIGHT -> 346
+
             KeyEvent.KEYCODE_META_LEFT -> 343
+
             KeyEvent.KEYCODE_META_RIGHT -> 347
 
             KeyEvent.KEYCODE_F1 -> 290
+
             KeyEvent.KEYCODE_F2 -> 291
+
             KeyEvent.KEYCODE_F3 -> 292
+
             KeyEvent.KEYCODE_F4 -> 293
+
             KeyEvent.KEYCODE_F5 -> 294
+
             KeyEvent.KEYCODE_F6 -> 295
+
             KeyEvent.KEYCODE_F7 -> 296
+
             KeyEvent.KEYCODE_F8 -> 297
+
             KeyEvent.KEYCODE_F9 -> 298
+
             KeyEvent.KEYCODE_F10 -> 299
+
             KeyEvent.KEYCODE_F11 -> 300
+
             KeyEvent.KEYCODE_F12 -> 301
 
             KeyEvent.KEYCODE_CAPS_LOCK -> 280
+
             KeyEvent.KEYCODE_SCROLL_LOCK -> 281
+
             KeyEvent.KEYCODE_NUM_LOCK -> 282
+
             KeyEvent.KEYCODE_SYSRQ -> 283
+
             KeyEvent.KEYCODE_BREAK -> 284
 
             KeyEvent.KEYCODE_NUMPAD_0 -> 320
+
             KeyEvent.KEYCODE_NUMPAD_1 -> 321
+
             KeyEvent.KEYCODE_NUMPAD_2 -> 322
+
             KeyEvent.KEYCODE_NUMPAD_3 -> 323
+
             KeyEvent.KEYCODE_NUMPAD_4 -> 324
+
             KeyEvent.KEYCODE_NUMPAD_5 -> 325
+
             KeyEvent.KEYCODE_NUMPAD_6 -> 326
+
             KeyEvent.KEYCODE_NUMPAD_7 -> 327
+
             KeyEvent.KEYCODE_NUMPAD_8 -> 328
+
             KeyEvent.KEYCODE_NUMPAD_9 -> 329
+
             KeyEvent.KEYCODE_NUMPAD_DOT -> 330
+
             KeyEvent.KEYCODE_NUMPAD_DIVIDE -> 331
+
             KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> 332
+
             KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> 333
+
             KeyEvent.KEYCODE_NUMPAD_ADD -> 334
+
             KeyEvent.KEYCODE_NUMPAD_EQUALS -> 336
+
             else -> -1
         }
 

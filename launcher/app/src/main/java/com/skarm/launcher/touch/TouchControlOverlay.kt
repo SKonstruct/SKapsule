@@ -166,6 +166,14 @@ class TouchControlOverlay @JvmOverloads constructor(
                 },
             )
             // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
+            Haptics.enabled = GfxSettings.haptics(context)
+            addView(
+                switchRow(context.getString(R.string.gfx_haptics), "hapticsSwitch", Haptics.enabled) { on ->
+                    GfxSettings.setHaptics(context, on)
+                    Haptics.enabled = on
+                    if (on) Haptics.press(panel)
+                },
+            )
             addView(
                 switchRow(context.getString(R.string.gfx_show_cursor), "cursorSwitch", GfxSettings.showCursor(context)) { on ->
                     GfxSettings.setShowCursor(context, on)
@@ -493,6 +501,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         val show = TouchControlManager.combatButtonsShown(state)
         if (layoutData.actionBarVisible == show) return
         layoutData.actionBarVisible = show
+        if (!show) controlViews.filterIsInstance<TouchButtonView>().forEach { it.clearToggle() }
         applyControlAppearance()
     }
 
@@ -514,7 +523,10 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     private fun applyControlAppearance() {
         val enabled = layoutData.controlsEnabled
-        if (!enabled) cancelActivePointers()
+        if (!enabled) {
+            cancelActivePointers()
+            controlViews.filterIsInstance<TouchButtonView>().forEach { it.clearToggle() }
+        }
         for (view in controlViews) {
             // The Settings page shows the controls as they play, so opacity and Show Combat Buttons can be judged.
             if (inEditMode && page == EditorPage.EDIT) {
@@ -729,6 +741,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        StrafeInput.reset()
         removeCallbacks(resetDisarm)
         resetDotAnimator?.cancel()
         resetDotAnimator = null

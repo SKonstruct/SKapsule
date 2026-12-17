@@ -33,11 +33,9 @@ object LogExporter {
 
     private val authority = { ctx: Context -> "${ctx.packageName}.fileprovider" }
 
-    private fun logDir(context: Context): File =
-        File(context.cacheDir, LOG_SUBDIR).apply { mkdirs() }
+    private fun logDir(context: Context): File = File(context.cacheDir, LOG_SUBDIR).apply { mkdirs() }
 
-    private fun timestamp(): String =
-        SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+    private fun timestamp(): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
     /** [prefix] distinguishes manual exports from auto-saved crashes. */
     fun capture(context: Context, prefix: String = MANUAL_PREFIX): File? = try {
@@ -51,7 +49,18 @@ object LogExporter {
         runCatching { appendDiagnostics(context, out) }
             .onFailure { Log.w(TAG, "could not append diagnostics", it) }
         val scrubbed = runCatching {
-            out.writeText(LogScrubber.scrub(out.readText(), listOf(context.applicationInfo.dataDir, "/data/data/${context.packageName}")))
+            val dirs = listOf(context.applicationInfo.dataDir, "/data/data/${context.packageName}")
+            val tmp = File(out.parentFile, out.name + ".tmp")
+            try {
+                out.bufferedReader().use { r ->
+                    tmp.bufferedWriter().use { w ->
+                        r.forEachLine { w.write(LogScrubber.scrub(it, dirs)); w.write("\n") }
+                    }
+                }
+                check(tmp.renameTo(out)) { "rename failed" }
+            } finally {
+                tmp.delete()
+            }
         }.onFailure { Log.w(TAG, "could not scrub the log", it) }.isSuccess
         prune(context)
         // Never hand out a log that may still hold tokens, emails or passwords: an unscrubbed one is dropped.
@@ -65,7 +74,6 @@ object LogExporter {
         Log.e(TAG, "logcat capture failed", t)
         null
     }
-
 
     fun diagDir(context: Context): File = File(context.filesDir, "diag").apply { mkdirs() }
 
@@ -159,8 +167,7 @@ object LogExporter {
         }
     }
 
-    private fun deviceIsExternal(d: InputDevice): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && d.isExternal
+    private fun deviceIsExternal(d: InputDevice): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && d.isExternal
 
     private fun exitReasonName(reason: Int): String = when (reason) {
         1 -> "EXIT_SELF"
@@ -206,21 +213,17 @@ object LogExporter {
         }, "log-export").start()
     }
 
-
     /** A marker file is the reliable cross-process channel (multi-process SharedPreferences is unreliable). */
     fun markLaunchAttempted(context: Context) {
         runCatching { File(context.filesDir, LAUNCH_MARKER).createNewFile() }
     }
 
-    fun wasLaunchAttempted(context: Context): Boolean =
-        File(context.filesDir, LAUNCH_MARKER).exists()
-
+    fun wasLaunchAttempted(context: Context): Boolean = File(context.filesDir, LAUNCH_MARKER).exists()
 
     fun captureCrash(context: Context): File? = capture(context, CRASH_PREFIX)
 
-    fun latestCrash(context: Context): File? =
-        logDir(context).listFiles { f -> f.name.startsWith("$CRASH_PREFIX-") }
-            ?.maxByOrNull { it.lastModified() }
+    fun latestCrash(context: Context): File? = logDir(context).listFiles { f -> f.name.startsWith("$CRASH_PREFIX-") }
+        ?.maxByOrNull { it.lastModified() }
 
     /** Else the dialog came back on every cold start until eight newer logs pushed the dump out. */
     fun unseenCrash(context: Context): File? = latestCrash(context)?.takeIf {

@@ -3,6 +3,63 @@
 Notable changes per release. Versions are the git tags the APKs are built from
 (`vX.Y.Z` → `skapsule-vX.Y.Z.apk`).
 
+## 3.1.0
+
+### Added
+
+- **E button** in the touch controls, below Strafe, for The Watch's interact key. It is added to existing layouts too.
+- **A Mods page** (side menu, replaces "Get SirDank's modpack"). See every mod with its picture, author, size, type and warnings; switch mods on or off; search and filter; select several to enable, disable or remove; add `.zip`, `.jar` and `.modpack` files from the file picker; save the mods you have on as a preset and switch between presets. SirDank's Modpack is installed and updated there, and can be cancelled. Turn off **Automatic order** to move mods up and down yourself.
+- **Event effects.** While a game event runs (Winterfest for now) snow falls behind the home screen, Mods and Web Tools, never over the controls. It follows the phone's tilt, pauses when you leave the app and stops when the event ends. The server picker, Web Tools cards and mod cards turn to see-through frosted glass over it (the Web / Steam switch, search box, preset picker and filters too), and during Winterfest each of them, plus the Launch and Buy Me a Coffee buttons, the news card and the selected filter buttons, gets a white line of settled snow along its top edge. "Event effects" in the settings menu turns it off.
+
+### Changed
+
+- **The game's start screen uses one of the game's own loading pictures** behind the glyph instead of black: the ready room by default, and while Winterfest runs the Grinchlin assault one.
+- **Home credits**: "SirDank" and "SKradle" are in the brand pink, and SKradle links to https://skonstruct.github.io/skradle/.
+- **A dark, not black, look.** The launcher, Mods page and sign-in dialogs sit on the app icon's near-black gradient (`#1F1F1F` to `#0E0E0E`, surfaces `#262626` and `#303030`, the new brand tokens) instead of flat black; the game view stays black.
+- **News card**: taller, with the title at the top, the time left at the top right and all of the text along the bottom. The darkening is gone; the text has a shadow instead.
+- **Players online** uses the Knight Launcher service's own count, as SKradle does; Steam's count times 1.4 is only the fallback when the service does not answer.
+- **The settings menu is in sections**, with thin lines between them: mods, controls, graphics and web tools; game folder, reset and logs; web account, language and updates; links; logout.
+- **An animated opening and loader.** The app starts on the glyph and the dark ground (the same picture as the system splash), the glyph's four pieces pulse in a wave while the home screen settles, then it flashes once and lifts away as the controls rise into place, top to bottom. It plays once per launch and is skipped when animations are turned off. While the game starts, the same glyph assembles and loops in place of the circular loader.
+- **New app icon**: a larger pink glyph with a darker-pink outline. The icon's ground follows the system theme (white in light mode, black in dark mode), and Android 13 themed icons use the glyph as one silhouette.
+- **Mods you switch off are not applied, and `.jar` mods are read like `.zip` ones.** Applying mods follows the Mods page (enabled mods, in the order shown).
+- **Spiral Knights websites inside the app.** "Web Tools" in the side menu opens the Auction House, Kozmas and the gate map viewer. Your sign-in is kept between runs, like a browser would. An open site stays open when you leave the page (the down arrow) and comes back when you reopen Web Tools, until you press Back to close it.
+- **Haptic feedback on the touch controls.** Buttons, toggles and the sticks give a short tick when pressed. "Haptic feedback" in the controls panel turns it off.
+- **The SKapsule folder in the Files app shows only the game folder** (mods, resources), not the Java runtime, logs or the
+  app's own program files, and the program jars in `code` are hidden. A folder you had already granted to another app
+  needs granting again.
+- **Signing out of Steam also removes the key that sealed the saved login**, not just the login file.
+- **Apply Mods and Remove Mods only keep the game's own resource bundles.** A `.jar` a mod dropped into the game's
+  resources used to survive Remove Mods and be unpacked again on every apply; it is now deleted.
+
+### Fixed
+
+- **Steam sign-in no longer fails with "problem authenticating with Steam" on accounts that never added Spiral Knights.** The app now requests the free game licence and retries once.
+- **News banners are fetched again after 30 days**, so a picture changed behind the same address shows up (the old one stays if the refresh fails).
+- **Links in the game (forums, wiki) no longer fail with a "JDK" error in chat**; they open in the phone's browser again.
+- **The game no longer wakes the phone every minute to log memory while it is in the background.**
+- **Exporting a log no longer risks running out of memory** on a large log.
+- **The game picture could occasionally draw into a stale surface** after the screen changed; the swap now rebinds under the lock.
+- **A custom mouse cursor with an off-image hotspot, or a failed cursor allocation, no longer upsets the game's graphics thread.**
+- **A class mod skipped for the wrong game version no longer applies its text changes**, and one that leaves `pxVersion`
+  as `null` is no longer treated as version-locked.
+- **Tapping Play while the game is still running just returns to it**, without rewriting `config.jar` underneath it.
+- **Controls:** the eye (Show Controls) button works while editing the layout, and a latched Strafe is released when the
+  combat buttons hide or the controls are switched off, instead of staying held.
+- **A damaged `config.jar` no longer stops every launch**: it is fetched again. A mod apply or Reset Game Files that was
+  killed halfway is detected on the next launch and its resources are unpacked again.
+- **Reset Game Files can no longer overlap an automatic mod apply**, and a sign-in that ends without the game's normal
+  signal no longer leaves the game stuck in portrait.
+- **Keyboards that compose text (swipe typing, CJK) no longer repeat letters in game chat**, and Enter from the keyboard
+  sends Enter.
+- **A web account with a line break pasted into it is refused** instead of being saved split in the wrong place, a mod
+  archive that unpacks to more than 2 GB is refused, and the game's config jars keep their manifest after mods apply.
+- **The game no longer stops while starting when Discord is switched on in its options.** The Discord library only exists
+  for desktop; the game now carries on without it.
+- **A mod apply or reset the game server refuses (HTTP error), and a device the app cannot run on (an x86 emulator),
+  are told to you but no longer reported as crashes.**
+- **The news feed and the update check read a bounded amount** (256 KB and 1 MB), banners declaring a huge canvas are
+  skipped, and the update link must point at this app's GitHub releases.
+
 ## 3.0.0
 
 ### Added

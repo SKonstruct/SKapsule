@@ -26,9 +26,8 @@ object CrashReporting {
     /** On by default. */
     const val PREF_KEY = "crash_reporting"
 
-    fun isEnabled(context: Context): Boolean =
-        context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE)
-            .getBoolean(PREF_KEY, true)
+    fun isEnabled(context: Context): Boolean = context.getSharedPreferences("launcher_prefs", Context.MODE_PRIVATE)
+        .getBoolean(PREF_KEY, true)
 
     fun init(app: Application) {
         if (!isEnabled(app)) return
@@ -48,7 +47,7 @@ object CrashReporting {
     /** The user's network, not a defect: told to the user, never reported. */
     fun isConnectionProblem(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(8).any {
         it is java.net.SocketException || it is java.io.InterruptedIOException || it is java.net.UnknownHostException ||
-            it is javax.net.ssl.SSLException || it is java.io.EOFException
+            it is javax.net.ssl.SSLException || it is java.io.EOFException || it is java.net.ProtocolException
     }
 
     /** [type] is the grouping key. */
@@ -76,8 +75,11 @@ object CrashReporting {
             // PackageInfoCompat: longVersionCode is API 28 and this ships to 26, where the miss is a NoSuchMethodError no catch stops.
             options.dist = PackageInfoCompat.getLongVersionCode(info).toString()
             options.environment =
-                if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) "debug"
-                else "production"
+                if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                    "debug"
+                } else {
+                    "production"
+                }
             options.isSendDefaultPii = false
             // The JVM blocks the main thread through its whole boot: ANR detection would fire on every launch.
             options.isAnrEnabled = false
@@ -97,9 +99,8 @@ object CrashReporting {
         Log.i(TAG, "crash reporting enabled")
     }
 
-    private fun processName(app: Application): String =
-        runCatching { Application.getProcessName() }.getOrNull()
-            ?.substringAfter(':', "main") ?: "main"
+    private fun processName(app: Application): String = runCatching { Application.getProcessName() }.getOrNull()
+        ?.substringAfter(':', "main") ?: "main"
 
     /** Redacts what the JVM's output is known to carry (Steam/getdown credentials and tokens, account email, container path). */
     private fun scrub(text: String): String = LogScrubber.scrub(text, appDirs)

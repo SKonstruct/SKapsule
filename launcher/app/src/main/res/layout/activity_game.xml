@@ -104,18 +104,32 @@
          and SK rendering its first frame. Driven by NativeBridge.onLaunchStatus
          (JVM boot, getdown update, Steam auth) and dismissed on first frame.
          Drawn last so it sits on top of the SurfaceView. -->
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/boot_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@android:color/black"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:background="@android:color/black">
 
-        <ProgressBar
-            android:id="@+id/boot_progress"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+        <ImageView
+            android:id="@+id/boot_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:src="@drawable/boot_bg" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#66000000"
+            android:gravity="center"
+            android:orientation="vertical">
+
+        <!-- The brand glyph is the loader: it assembles, then loops until the first frame. -->
+        <com.skarm.launcher.BrandLogoView
+            android:id="@+id/boot_logo"
+            android:layout_width="72dp"
+            android:layout_height="100dp"
             android:layout_marginBottom="20dp" />
 
         <TextView
@@ -127,6 +141,7 @@
             android:textColor="@android:color/white"
             android:textSize="16sp" />
 
-    </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 
 </FrameLayout>

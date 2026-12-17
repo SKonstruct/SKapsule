@@ -21,8 +21,7 @@ object JreInstaller {
 
     fun homeDir(context: Context): File = File(context.filesDir, DIR_NAME)
 
-    fun libjvmPath(context: Context): File =
-        File(homeDir(context), "lib/server/libjvm.so")
+    fun libjvmPath(context: Context): File = File(homeDir(context), "lib/server/libjvm.so")
 
     fun isInstalled(context: Context): Boolean {
         val home = homeDir(context)
@@ -33,8 +32,7 @@ object JreInstaller {
         return have == stampValue(context)
     }
 
-    private fun stampValue(context: Context): String =
-        "${bundledVersion(context)}+${appStamp(context)}"
+    private fun stampValue(context: Context): String = "${bundledVersion(context)}+${appStamp(context)}"
 
     /** Folded into the stamp: a rebuilt runtime under an unchanged version string would otherwise keep last release's files. */
     private fun appStamp(context: Context): String = try {
@@ -45,15 +43,13 @@ object JreInstaller {
         "unknown"
     }
 
-
-    private fun bundledVersion(context: Context): String =
-        context.assets.open("$ASSET_DIR/version").use { it.bufferedReader().readText().trim() }
+    private fun bundledVersion(context: Context): String = context.assets.open("$ASSET_DIR/version").use { it.bufferedReader().readText().trim() }
 
     private fun archAssetName(): String {
-        // arm64-v8a only (abiFilters blocks other devices): reaching here on another ABI is a real problem.
+        // arm64-v8a only. abiFilters does not stop an x86 emulator that translates arm64 apps, which lists x86_64 first.
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
         if (abi != "arm64-v8a") {
-            error("Unsupported ABI: $abi (only arm64-v8a is supported)")
+            throw UserActionException("Unsupported ABI: $abi (only arm64-v8a is supported)")
         }
         return "bin-arm64.tar.xz"
     }

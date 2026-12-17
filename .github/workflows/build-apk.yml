@@ -35,6 +35,8 @@ on:
         required: false
       KEY_PASSWORD:
         required: false
+      SENTRY_AUTH_TOKEN:
+        required: false
 
 # A newer manual build replaces an older one still running; a release is never cancelled.
 concurrency:
@@ -265,6 +267,20 @@ jobs:
           body_path: ${{ runner.temp }}/release-notes.md
           generate_release_notes: true
           fail_on_unmatched_files: true
+
+      # Names match the SDK's release (CrashReporting.kt), so Sentry shows each issue's first release and the deploy.
+      # Skipped without the token and never fails a published release.
+      - name: Record Sentry release and deploy
+        if: env.VERSION != ''
+        continue-on-error: true
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          [ -n "$SENTRY_AUTH_TOKEN" ] || { echo "SENTRY_AUTH_TOKEN is not set; skipping."; exit 0; }
+          api=https://us.sentry.io/api/0/organizations/dankware/releases
+          post() { curl -fsS -X POST "$1" -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" -H "Content-Type: application/json" -d "$2"; }
+          post "$api/" "{\"version\":\"skapsule@$VERSION\",\"projects\":[\"skapsule\"]}"
+          post "$api/skapsule%40$VERSION/deploys/" '{"environment":"production"}'
 
       - name: Upload APK
         if: env.VERSION == ''

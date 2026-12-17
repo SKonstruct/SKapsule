@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/system_properties.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -233,7 +234,7 @@ static bool egl_make_current_on_caller_thread(void) {
         return false;
     }
     // glfwMakeContextCurrent runs several times at startup (we bind twice per call around gl4es bring-up): log the banner
-        // once. Resume re-binds are logged in render_thread_rebind_if_dirty.
+        // once. Resume re-binds are logged in render_thread_rebind_locked.
     static bool logged_once = false;
     if (!logged_once) {
         logged_once = true;
@@ -274,9 +275,8 @@ static void egl_release_surface_keep_window(void) {
 }
 
 // Render thread only (the only one that may make the context current): binds a changed surface before rendering.
-static void render_thread_rebind_if_dirty(void) {
+static void render_thread_rebind_locked(void) {
     if (!atomic_exchange(&gfx.surface_dirty, 0)) return;
-    pthread_mutex_lock(&egl_lock);
     if (gfx.surface != EGL_NO_SURFACE &&
         !eglMakeCurrent(gfx.display, gfx.surface, gfx.surface, gfx.context)) {
         LOGW("rebind eglMakeCurrent failed: %s", egl_err_str(eglGetError()));
@@ -285,8 +285,8 @@ static void render_thread_rebind_if_dirty(void) {
         LOGI("EGL surface (re)bound on render tid=%ld surface=%p",
              (long)pthread_self(), gfx.surface);
     }
-    pthread_mutex_unlock(&egl_lock);
 }
+
 
 
 static void *g_gl4es_handle;
@@ -343,6 +343,9 @@ static void gl4es_bring_up_once(void) {
     if (gfx.gl4es_initialized) return;
 
     setenv("LIBGL_NOBANNER",       "1", 0);
+    // `adb shell setprop debug.gl4es.trace 1` before the game starts: gl4es logs GL errors, shader and FBO failures with their call site.
+    char trace[PROP_VALUE_MAX] = "";
+    if (__system_property_get("debug.gl4es.trace", trace) > 0 && trace[0] == '1') setenv("LIBGL_TRACE", "1", 1);
 
     void *gl4es = dlopen("libgl4es.so", RTLD_NOW | RTLD_GLOBAL);
     if (!gl4es) { LOGW("dlopen libgl4es.so failed: %s", dlerror()); return; }
@@ -1054,6 +1057,8 @@ static void *jvm_thread_main(void *arg) {
                 // non-headless cacio AWT and render into an invisible buffer.
         ADD_OPT("-Dfrenchpress.credentialPrompt=com.skarm.launcher.bootstrap.NativeBridgePrompt");
     }
+    // jspawnhelper lives in app data, where Android refuses to exec it (error 13), so xdg-open could never start.
+    ADD_OPT("-Djdk.lang.Process.launchMechanism=FORK");
     ADD_OPT("-Dno_log_redir=true");
     // Re-drives getdown's unpack from unpacked.dat instead of relying on the install-time side effect: a wiped sk/rsrc stays empty otherwise.
     ADD_OPT("-Dcheck_unpacked=true");
@@ -1136,6 +1141,7 @@ static void *jvm_thread_main(void *arg) {
         unsetenv("FRENCHPRESS_CRED_FILE");
         unsetenv("SK_WEB_USER");
         unsetenv("SK_WEB_PASS");
+        unsetenv("SK_LOGIN_HOST");
 
         memset(jvm.cred_file, 0, sizeof(jvm.cred_file));
         memset(jvm.web_user, 0, sizeof(jvm.web_user));
@@ -1300,6 +1306,8 @@ static void start_jvm_thread_once(const char *jre_home, const char *classpath,
     if (rc != 0) {
         LOGE("pthread_create failed: %d", rc);
         atomic_store(&jvm.started, false);
+    } else {
+        pthread_detach(jvm.thread);
     }
 }
 
@@ -1338,15 +1346,12 @@ static jintArray JNICALL glfw_get_surface_size_impl(JNIEnv *env, jclass thiz) {
 }
 
 static void JNICALL glfw_swap_buffers_impl(JNIEnv *env, jclass thiz, jlong window) {
-    render_thread_rebind_if_dirty();
     bool swapped = false;
     pthread_mutex_lock(&egl_lock);
     while (gfx.surface == EGL_NO_SURFACE) {
         pthread_cond_wait(&egl_surface_ready, &egl_lock);
-        pthread_mutex_unlock(&egl_lock);
-        render_thread_rebind_if_dirty();
-        pthread_mutex_lock(&egl_lock);
     }
+    render_thread_rebind_locked();
     if (gfx.display != EGL_NO_DISPLAY && gfx.surface != EGL_NO_SURFACE) {
         int sw = 0, sh = 0;
         bool sized = egl_surface_size(&sw, &sh);
@@ -1431,13 +1436,17 @@ static void glfw_set_cursor_impl(JNIEnv *env, jclass clazz, jint w, jint h, jbyt
             out = (*art)->NewByteArray(art, n);
             if (out) (*art)->SetByteArrayRegion(art, out, 0, n, buf);
             free(buf);
-            if (!out) return;
+            if (!out) {
+                if ((*art)->ExceptionCheck(art)) (*art)->ExceptionClear(art);
+                return;
+            }
         } else {
             w = h = 0;
         }
     } else {
         w = h = 0;
     }
+    if (w > 0) { hx = hx < 0 ? 0 : hx >= w ? w - 1 : hx; hy = hy < 0 ? 0 : hy >= h ? h - 1 : hy; }
     (*art)->CallStaticVoidMethod(art, g_nb_cls, g_nb_cursor_image, w, h, out, hx, hy);
     if ((*art)->ExceptionCheck(art)) (*art)->ExceptionClear(art);
     if (out) (*art)->DeleteLocalRef(art, out);

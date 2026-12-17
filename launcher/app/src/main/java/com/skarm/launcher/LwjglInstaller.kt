@@ -42,12 +42,10 @@ object LwjglInstaller {
         "unknown"
     }
 
-
-    fun classpath(context: Context): String =
-        jarsDir(context).listFiles { f -> f.isFile && f.name.endsWith(".jar") }
-            ?.sortedBy { it.name }
-            ?.joinToString(":") { it.absolutePath }
-            ?: ""
+    fun classpath(context: Context): String = jarsDir(context).listFiles { f -> f.isFile && f.name.endsWith(".jar") }
+        ?.sortedBy { it.name }
+        ?.joinToString(":") { it.absolutePath }
+        ?: ""
 
     fun install(context: Context, onProgress: (String) -> Unit = {}) {
         val home = homeDir(context)

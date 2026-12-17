@@ -1,8 +1,8 @@
 package com.skarm.launcher
 
-import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Android's PathParser is stricter than SVG: it needs every command to have a whole number of

@@ -8,12 +8,11 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.security.MessageDigest
-import java.net.URL
 import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 import java.util.Properties
 import java.util.jar.JarEntry
-import java.util.jar.JarInputStream
 import java.util.jar.JarOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -21,16 +20,18 @@ import java.util.zip.ZipInputStream
 
 open class UserActionException(message: String) : IOException(message)
 
-class GameNotInstalledException :
-    UserActionException("Game not installed. Please launch the game first to download its files.")
+class GameNotInstalledException : UserActionException("Game not installed. Please launch the game first to download its files.")
 
 class NoModsException : UserActionException("No mods found in the mods folder. Download mods first.")
 
 object ModsApplier {
     private const val TAG = "ModsApplier"
 
+    /** Per archive; the game's own resources are a few hundred MB, so this only stops a decompression bomb. */
+    private const val MAX_EXTRACTED_BYTES = 2L * 1024 * 1024 * 1024
+
     // Case-insensitive, as KnightLauncher does. Mirrors its ModManager.FILTER_LIST: configs that often collide with game updates, so mods may not replace them.
-    private val PROTECTED_FILES = setOf(
+    internal val PROTECTED_FILES = setOf(
         "config/accessory.dat", "config/accessory.xml",
         "config/actor.dat", "config/actor.xml",
         "config/area.dat", "config/area.xml",
@@ -122,17 +123,12 @@ object ModsApplier {
         val classChangesDir = File(codeDir, "class-changes")
         val localeChangesDir = File(codeDir, "locale-changes")
 
-        val found = modsDir.listFiles { _, name ->
-            name.endsWith(".zip") || name.endsWith(".modpack")
-        }?.toList() ?: emptyList()
-
-        if (found.isEmpty()) {
+        // The enabled mods, in the order the Mods page keeps (ModsState): by default a later mod wins on a shared file, so mods changing the most files go first and a small targeted one beats a broad one (ModsOrder).
+        onProgress("Working out the mod order…", 0, 0)
+        val modFiles = ModsState.enabledInApplyOrder(modsDir, ::filesChanged)
+        if (modFiles.isEmpty()) {
             throw NoModsException()
         }
-
-        // A later mod wins on a shared file, so the order is worked out, never chosen: mods changing the most files go first and a small targeted one beats a broad one (ModsOrder). listFiles has no defined order.
-        onProgress("Working out the mod order…", 0, 0)
-        val modFiles = ModsOrder.optimal(found, { it.name }, ::filesChanged)
         Log.i(TAG, "Mod order: " + modFiles.joinToString { it.name })
 
         val gameVersion = getGameVersion(gameHome)
@@ -142,8 +138,8 @@ object ModsApplier {
         onProgress("Restoring original code jars…", 0, 0)
         restorePristineCodeJars(gameHome)
 
-        purgeDirectory(rsrcDir)
-        stats.jarsUnpacked = rebuildResources(rsrcDir, onProgress)
+        val bundles = officialBundles(gameHome)
+        stats.jarsUnpacked = purgeAndRebuild(gameHome, rsrcDir, bundles, onProgress)
 
         if (classChangesDir.exists()) deleteDirectory(classChangesDir)
         classChangesDir.mkdirs()
@@ -155,7 +151,8 @@ object ModsApplier {
         modFiles.forEachIndexed { index, modFile ->
             val current = index + 1
             val metadata = parseModMetadata(modFile)
-            val isModpack = modFile.name.endsWith(".modpack")
+            var skipped = false
+            val isModpack = ModsState.isModpack(modFile.name)
 
             val typeLabel = when {
                 isModpack -> " [modpack]"
@@ -175,6 +172,7 @@ object ModsApplier {
                         var applied = 0
                         innerMods?.forEach { innerMod ->
                             val innerMeta = parseModMetadata(innerMod)
+                            var innerSkipped = false
                             if (innerMeta.isClassMod()) {
                                 if (isClassModCompatible(innerMeta, gameVersion)) {
                                     extractZipToDirectory(innerMod, classChangesDir, true)
@@ -182,6 +180,7 @@ object ModsApplier {
                                     hasClassMods = true
                                     applied++
                                 } else {
+                                    innerSkipped = true
                                     stats.modsSkipped++
                                     stats.warnings.add("Skipped incompatible class mod: ${innerMeta.name}")
                                 }
@@ -191,9 +190,12 @@ object ModsApplier {
                                 applied++
                             }
 
-                            innerMeta.locale?.forEach { (bundle, changes) ->
-                                globalLocaleChanges.getOrPut(bundle) { mutableMapOf() }.putAll(changes)
-                                stats.localeChangesApplied += changes.size
+                            // A skipped mod's strings would describe things the game does not have.
+                            if (!innerSkipped) {
+                                innerMeta.locale?.forEach { (bundle, changes) ->
+                                    globalLocaleChanges.getOrPut(bundle) { mutableMapOf() }.putAll(changes)
+                                    stats.localeChangesApplied += changes.size
+                                }
                             }
                         }
                         if (applied > 0) {
@@ -208,6 +210,7 @@ object ModsApplier {
                         stats.classModsApplied++
                         hasClassMods = true
                     } else {
+                        skipped = true
                         stats.modsSkipped++
                         val warning = "Class mod '${metadata.name}' requires game version ${metadata.pxVersion} but current is $gameVersion - SKIPPED"
                         stats.warnings.add(warning)
@@ -217,9 +220,11 @@ object ModsApplier {
                     stats.resourceModsApplied++
                 }
 
-                metadata.locale?.forEach { (bundle, changes) ->
-                    globalLocaleChanges.getOrPut(bundle) { mutableMapOf() }.putAll(changes)
-                    stats.localeChangesApplied += changes.size
+                if (!skipped) {
+                    metadata.locale?.forEach { (bundle, changes) ->
+                        globalLocaleChanges.getOrPut(bundle) { mutableMapOf() }.putAll(changes)
+                        stats.localeChangesApplied += changes.size
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to apply mod: ${modFile.name}", e)
@@ -250,7 +255,7 @@ object ModsApplier {
      */
     internal fun filesChanged(modFile: File): Int = try {
         ZipFile(modFile).use { zip ->
-            if (modFile.name.endsWith(".modpack")) {
+            if (ModsState.isModpack(modFile.name)) {
                 zip.entries().asSequence()
                     .filter { !it.isDirectory && '/' !in it.name && it.name.endsWith(".zip") }
                     .sumOf { inner -> zip.getInputStream(inner).use { countZipStream(it) } }
@@ -275,7 +280,7 @@ object ModsApplier {
         return ModsOrder.filesWritten(names.asSequence(), PROTECTED_FILES)
     }
 
-    private fun getGameVersion(gameHome: File): String? {
+    internal fun getGameVersion(gameHome: File): String? {
         val getdownFile = File(gameHome, "getdown.txt")
         if (!getdownFile.exists()) return null
         return try {
@@ -303,14 +308,23 @@ object ModsApplier {
             when {
                 inString -> {
                     out.append(c)
-                    if (escaped) escaped = false else if (c == '\\') escaped = true else if (c == '"') inString = false
+                    if (escaped) {
+                        escaped = false
+                    } else if (c == '\\') {
+                        escaped = true
+                    } else if (c == '"') {
+                        inString = false
+                    }
                 }
+
                 c == '"' -> { inString = true; out.append(c) }
+
                 c == ',' -> {
                     var j = i + 1
                     while (j < json.length && json[j].isWhitespace()) j++
                     if (j >= json.length || (json[j] != '}' && json[j] != ']')) out.append(c)
                 }
+
                 else -> out.append(c)
             }
             i++
@@ -330,8 +344,9 @@ object ModsApplier {
                         val modObj = json.optJSONObject("mod") ?: json
 
                         metadata.name = modObj.optString("name", modFile.name)
-                        metadata.type = modObj.optString("type", null)
-                        metadata.pxVersion = modObj.optString("pxVersion", null)
+                        // optString turns a JSON null into the text "null".
+                        metadata.type = if (modObj.isNull("type")) null else modObj.optString("type", null)
+                        metadata.pxVersion = if (modObj.isNull("pxVersion")) null else modObj.optString("pxVersion", null)
 
                         modObj.optJSONObject("locale")?.let { localeObj ->
                             val localeMap = mutableMapOf<String, Map<String, String>>()
@@ -359,8 +374,19 @@ object ModsApplier {
         return metadata.pxVersion.equals(gameVersion, ignoreCase = true)
     }
 
-    private fun rebuildResources(rsrcDir: File, onProgress: (String, Int, Int) -> Unit): Int {
-        val jarFiles = rsrcDir.listFiles { _, name -> name.endsWith(".jar") } ?: return 0
+    /** The marker outlives a killed process, which [SkInstaller.repairUnpackedResources] reads as "rsrc is half unpacked". */
+    private fun purgeAndRebuild(gameHome: File, rsrcDir: File, bundles: Set<String>?, onProgress: (String, Int, Int) -> Unit): Int {
+        val marker = File(gameHome, SkInstaller.REBUILDING_MARKER)
+        marker.createNewFile()
+        purgeDirectory(rsrcDir, bundles)
+        val unpacked = rebuildResources(rsrcDir, bundles, onProgress)
+        marker.delete()
+        return unpacked
+    }
+
+    private fun rebuildResources(rsrcDir: File, bundles: Set<String>?, onProgress: (String, Int, Int) -> Unit): Int {
+        val jarFiles = rsrcDir.listFiles { _, name -> name.endsWith(".jar") && (bundles == null || name in bundles) }
+            ?: return 0
         val total = jarFiles.size
         var unpacked = 0
         jarFiles.forEachIndexed { index, jarFile ->
@@ -387,8 +413,8 @@ object ModsApplier {
         }
         onProgress("Restoring original code jars…", 0, 0)
         restorePristineCodeJars(gameHome)
-        purgeDirectory(rsrcDir)
-        rebuildResources(rsrcDir, onProgress)
+        val bundles = officialBundles(gameHome)
+        purgeAndRebuild(gameHome, rsrcDir, bundles, onProgress)
     }
 
     private val CODE_JARS = listOf("config.jar", "projectx-config.jar")
@@ -445,11 +471,14 @@ object ModsApplier {
         if (matches(jar) && !matches(pristine)) jar.copyTo(pristine, overwrite = true)
     }
 
-    private fun readGetdown(file: File): Map<String, String> =
-        if (!file.exists()) emptyMap() else file.readLines().mapNotNull { line ->
+    private fun readGetdown(file: File): Map<String, String> = if (!file.exists()) {
+        emptyMap()
+    } else {
+        file.readLines().mapNotNull { line ->
             val i = line.indexOf(" = ")
             if (i <= 0 || line.startsWith("#")) null else line.substring(0, i).trim() to line.substring(i + 3).trim()
         }.toMap()
+    }
 
     /** Getdown's v2 digest: SHA-256 over entry contents in name order, independent of how the archive was written. */
     internal fun getdownDigest(jar: File): String {
@@ -474,7 +503,7 @@ object ModsApplier {
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
         try {
-            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} fetching $url")
+            if (conn.responseCode != 200) throw java.net.ProtocolException("HTTP ${conn.responseCode} fetching $url")
             // Verified against the digest afterwards, but bounded so a bad response cannot fill storage first.
             conn.inputStream.use { input ->
                 dest.outputStream().use { out ->
@@ -494,11 +523,22 @@ object ModsApplier {
         }
     }
 
-    private fun purgeDirectory(dir: File) {
+    /**
+     * The `rsrc/` files the game itself ships, from digest2.txt. A mod can plant its own `.jar` there; kept, it would be
+     * unpacked unfiltered on every apply and survive Remove Mods. Null when digest2.txt lists none (a damaged install keeps everything).
+     */
+    private fun officialBundles(gameHome: File): Set<String>? = readGetdown(File(gameHome, "digest2.txt")).keys
+        .filter { it.startsWith("rsrc/") && it.indexOf('/', 5) < 0 }
+        .map { it.removePrefix("rsrc/") }
+        .toSet()
+        .takeIf { names -> names.any { it.endsWith(".jar") } }
+
+    private fun purgeDirectory(dir: File, bundles: Set<String>?) {
         dir.listFiles()?.forEach { file ->
-            if (file.name.endsWith(".jar") || file.name.endsWith(".zip") || file.name.endsWith(".jarv")) {
-                return@forEach
-            }
+            val isArchive = file.name.endsWith(".jar") || file.name.endsWith(".zip") || file.name.endsWith(".jarv")
+            // A bundle's `.jarv` is getdown's validation marker for it.
+            val bundleName = if (file.name.endsWith(".jarv")) file.name.removeSuffix("v") else file.name
+            if (isArchive && file.isFile && (bundles == null || bundleName in bundles)) return@forEach
             if (file.isDirectory) {
                 deleteDirectory(file)
             } else {
@@ -509,6 +549,7 @@ object ModsApplier {
 
     private fun extractZipToDirectory(zipFile: File, targetDir: File, checkProtected: Boolean) {
         val buffer = ByteArray(8192)
+        var extracted = 0L
         ZipInputStream(FileInputStream(zipFile)).use { zis ->
             var entry: ZipEntry?
             while (zis.nextEntry.also { entry = it } != null) {
@@ -538,6 +579,8 @@ object ModsApplier {
                 FileOutputStream(destFile).use { fos ->
                     var len: Int
                     while (zis.read(buffer).also { len = it } > 0) {
+                        extracted += len
+                        if (extracted > MAX_EXTRACTED_BYTES) throw IOException("${zipFile.name} unpacks to more than the allowed size")
                         fos.write(buffer, 0, len)
                     }
                 }
@@ -592,9 +635,9 @@ object ModsApplier {
 
     private fun extractJarWithoutOverwrite(jarFile: File, targetDir: File) {
         val buffer = ByteArray(8192)
-        JarInputStream(FileInputStream(jarFile)).use { jis ->
-            var entry: JarEntry?
-            while (jis.nextJarEntry.also { entry = it } != null) {
+        ZipInputStream(FileInputStream(jarFile)).use { jis ->
+            var entry: ZipEntry?
+            while (jis.nextEntry.also { entry = it } != null) {
                 val e = entry!!
                 if (e.isDirectory) {
                     (safeDestination(targetDir, e.name) ?: continue).mkdirs()
@@ -630,9 +673,9 @@ object ModsApplier {
         localeChangesDir.mkdirs()
 
         val buffer = ByteArray(8192)
-        JarInputStream(FileInputStream(projectxConfig)).use { jis ->
-            var entry: JarEntry?
-            while (jis.nextJarEntry.also { entry = it } != null) {
+        ZipInputStream(FileInputStream(projectxConfig)).use { jis ->
+            var entry: ZipEntry?
+            while (jis.nextEntry.also { entry = it } != null) {
                 val e = entry!!
                 val destFile = safeDestination(localeChangesDir, e.name) ?: continue
                 if (e.isDirectory) {

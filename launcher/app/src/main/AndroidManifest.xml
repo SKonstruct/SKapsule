@@ -57,6 +57,17 @@
         <!-- Same process as the launcher, deliberately: it shares the launcher's
              SharedPreferences cache, which the :game process does not. -->
         <activity
+            android:name=".WebToolsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode" />
+
+        <activity
+            android:name=".ModsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode" />
+
+        <activity
             android:name=".ControlsEditorActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|density|uiMode"

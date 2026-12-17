@@ -9,6 +9,10 @@ If a request conflicts with anything below, **stop and ask** rather than guess.
 
 ---
 
+Project memory (decisions and gotchas not in the code): @.claude/memory.md
+
+---
+
 ## What this project is
 
 SKapsule is an unofficial Android (arm64) port of *Spiral Knights*. The Android app
@@ -129,6 +133,7 @@ list the user-visible effect, and call out anything reviewers should double-chec
   and, only if that succeeds, creates the `v<version>` tag and the release, with that
   changelog section followed by GitHub's generated notes. Never push the tag yourself: a
   failed build leaves nothing behind, so just run it again. Nothing commits automatically.
+- The release workflow also records the release (`skapsule@<version>`) and a `production` deploy in Sentry, so each issue shows the release it first appeared in. It needs the repo secret `SENTRY_AUTH_TOKEN` (an org token with `project:releases`); without it that step is skipped.
 - Versions only go up: the APK's versionCode is derived from the version (`X.Y.Z` →
   `X*10000 + Y*100 + Z`), and Android refuses to install a lower one over a higher one. The release workflow rejects a version
   that is not newer than the latest release.

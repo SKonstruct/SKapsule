@@ -125,8 +125,7 @@ class LayoutLibraryController(
             .show()
     }
 
-    private fun exportName() =
-        presets.active?.takeIf { it != TouchLayoutPresets.BUILT_IN_NAME } ?: str(R.string.layouts_default_name)
+    private fun exportName() = presets.active?.takeIf { it != TouchLayoutPresets.BUILT_IN_NAME } ?: str(R.string.layouts_default_name)
 
     private fun startExport() {
         val slug = exportName().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "layout" }
@@ -183,7 +182,7 @@ class LayoutLibraryController(
                 throw LayoutFormatException(LayoutFormatException.Reason.TOO_LARGE, "file too large")
             }
         }
-        return buffer.toString(Charsets.UTF_8.name()).removePrefix("﻿")
+        return buffer.toString(Charsets.UTF_8.name()).removePrefix("")
     }
 
     private fun toast(message: String) = Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()

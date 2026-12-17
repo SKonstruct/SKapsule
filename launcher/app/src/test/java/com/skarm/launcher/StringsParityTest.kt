@@ -1,11 +1,11 @@
 package com.skarm.launcher
 
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * The translated string files (`res/values-<language>/strings.xml`) must stay in step with the English one, so a
@@ -27,14 +27,12 @@ class StringsParityTest {
         return out
     }
 
-    private fun placeholders(text: String): List<String> =
-        Regex("%(\\d+\\$)?[sdf]").findAll(text).map { it.value.replace(Regex("^%\\d+\\$"), "%") }.sorted().toList()
+    private fun placeholders(text: String): List<String> = Regex("%(\\d+\\$)?[sdf]").findAll(text).map { it.value.replace(Regex("^%\\d+\\$"), "%") }.sorted().toList()
 
-    private fun localeFiles(): List<File> =
-        res.listFiles { f -> f.isDirectory && f.name.startsWith("values-") }!!
-            .map { File(it, "strings.xml") }
-            .filter { it.exists() }
-            .sortedBy { it.parentFile.name }
+    private fun localeFiles(): List<File> = res.listFiles { f -> f.isDirectory && f.name.startsWith("values-") }!!
+        .map { File(it, "strings.xml") }
+        .filter { it.exists() }
+        .sortedBy { it.parentFile.name }
 
     @Test
     fun everyLanguageHasTheEnglishKeys() {

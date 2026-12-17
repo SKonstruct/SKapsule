@@ -39,6 +39,10 @@ object WebAccountStore {
     }
 
     fun save(context: Context, account: Account): Boolean = try {
+        // A pasted line break would split the stored pair in the wrong place.
+        if ('\n' in account.username || '\r' in account.username || '\n' in account.password || '\r' in account.password) {
+            throw IllegalArgumentException("line break in the account")
+        }
         val blob = encrypt(encode(account))
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BLOB, blob).apply()
         true
@@ -60,6 +64,7 @@ object WebAccountStore {
         return Account(text.substring(0, split), text.substring(split + 1))
     }
 
+    @Synchronized
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }

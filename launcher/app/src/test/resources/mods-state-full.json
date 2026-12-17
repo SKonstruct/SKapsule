@@ -1,0 +1,20 @@
+{
+  "disabled": [
+    "Old Look.zip"
+  ],
+  "order": [
+    "Sounds.jar",
+    "Pack.modpack",
+    "Old Look.zip"
+  ],
+  "auto_sort": false,
+  "presets": {
+    "Quiet": [
+      "Old Look.zip",
+      "Pack.modpack"
+    ],
+    "Sounds only": [
+      "Sounds.jar"
+    ]
+  }
+}

@@ -48,10 +48,9 @@ object ServerConnection {
 
     private const val MANIFEST_URL = "https://gamemedia2.spiralknights.com/spiral/latest/getdown.txt"
 
-    internal fun manifestVersion(text: String?): String? =
-        text?.lineSequence()?.map { it.trim() }
-            ?.firstOrNull { it.startsWith("version") && it.removePrefix("version").trimStart().startsWith("=") }
-            ?.substringAfter("=")?.trim()?.ifEmpty { null }
+    internal fun manifestVersion(text: String?): String? = text?.lineSequence()?.map { it.trim() }
+        ?.firstOrNull { it.startsWith("version") && it.removePrefix("version").trimStart().startsWith("=") }
+        ?.substringAfter("=")?.trim()?.ifEmpty { null }
 
     /**
      * The game's updater would replace config.jar after our edit and the game would silently connect to Official. An
@@ -64,8 +63,11 @@ object ServerConnection {
             conn.connectTimeout = 8_000
             conn.readTimeout = 8_000
             try {
-                if (conn.responseCode != 200) null
-                else manifestVersion(conn.inputStream.use { it.readNBytesCapped(64 * 1024) })
+                if (conn.responseCode != 200) {
+                    null
+                } else {
+                    manifestVersion(conn.inputStream.use { it.readNBytesCapped(64 * 1024) })
+                }
             } finally {
                 conn.disconnect()
             }

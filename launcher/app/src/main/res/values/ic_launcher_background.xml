@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Softened SK Violet-Red, tuned to complement the icon's cyan. -->
-    <color name="ic_launcher_background">#AC4B82</color>
+    <!-- The adaptive icon's ground follows the system theme: white here, black in values-night. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

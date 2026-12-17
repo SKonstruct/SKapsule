@@ -21,8 +21,7 @@ import org.junit.Test
  * other. Keep src/test/resources identical to SKapsule-iOS/Natives/Tests/fixtures.
  */
 class TouchLayoutShareTest {
-    private fun fixture(name: String) =
-        javaClass.classLoader!!.getResourceAsStream(name)!!.bufferedReader().use { it.readText() }
+    private fun fixture(name: String) = javaClass.classLoader!!.getResourceAsStream(name)!!.bufferedReader().use { it.readText() }
 
     private fun valid(): JSONObject = JSONObject(
         """{"format":"skapsule-controls","version":1,"name":"Test","globalOpacity":0.5,"actionBarVisible":true,
@@ -73,8 +72,7 @@ class TouchLayoutShareTest {
         assertEquals(Reason.INVALID, reason(""))
         assertEquals(Reason.TOO_LARGE, reason(" ".repeat(TouchLayoutShare.MAX_BYTES + 1)))
 
-        fun withNodes(vararg nodes: String) =
-            valid().put("nodes", JSONArray("[" + nodes.joinToString(",") + "]")).toString()
+        fun withNodes(vararg nodes: String) = valid().put("nodes", JSONArray("[" + nodes.joinToString(",") + "]")).toString()
         val esc = """{"id":"btn_esc","xPercent":0.1,"yPercent":0.2,"scale":1,"visible":true}"""
         assertEquals(
             "only unknown ids",

@@ -16,8 +16,7 @@ object QrModules {
     }
 
     /** Largest whole pixels-per-module that keeps the QR and its quiet zone within [targetPx]. */
-    fun scaleFor(grid: Array<BooleanArray>, targetPx: Int): Int =
-        maxOf(1, targetPx / (grid.size + 2 * QUIET_ZONE))
+    fun scaleFor(grid: Array<BooleanArray>, targetPx: Int): Int = maxOf(1, targetPx / (grid.size + 2 * QUIET_ZONE))
 
     fun sidePx(grid: Array<BooleanArray>, scale: Int): Int = (grid.size + 2 * QUIET_ZONE) * scale
 

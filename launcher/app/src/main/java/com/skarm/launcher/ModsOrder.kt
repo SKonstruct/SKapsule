@@ -10,13 +10,12 @@ object ModsOrder {
      * Exactly the entries `ModsApplier.extractZipToDirectory` writes: not directories, `mod.json`/`mod.png` at any depth, protected
      * game files ([protectedFiles], lowercase, case-insensitive) or paths climbing out of the extraction root.
      */
-    fun filesWritten(entryNames: Sequence<String>, protectedFiles: Set<String>): Int =
-        entryNames.count { name ->
-            !name.endsWith("/") &&
-                !isMetadata(name) &&
-                normalized(name) !in protectedFiles &&
-                staysInside(name)
-        }
+    fun filesWritten(entryNames: Sequence<String>, protectedFiles: Set<String>): Int = entryNames.count { name ->
+        !name.endsWith("/") &&
+            !isMetadata(name) &&
+            normalized(name) !in protectedFiles &&
+            staysInside(name)
+    }
 
     /** The path a zip entry lands on, lowercase: "./config/x", "config//x" and "a/../config/x" all name config/x. */
     fun normalized(entryName: String): String {
@@ -32,14 +31,13 @@ object ModsOrder {
     }
 
     /** Most files first, then name ignoring case, then exact name; [filesChanged] is read once per mod. */
-    fun <T> optimal(mods: List<T>, name: (T) -> String, filesChanged: (T) -> Int): List<T> =
-        mods.map { Triple(it, name(it), filesChanged(it)) }
-            .sortedWith(
-                compareByDescending<Triple<T, String, Int>> { it.third }
-                    .thenBy { it.second.lowercase() }
-                    .thenBy { it.second },
-            )
-            .map { it.first }
+    fun <T> optimal(mods: List<T>, name: (T) -> String, filesChanged: (T) -> Int): List<T> = mods.map { Triple(it, name(it), filesChanged(it)) }
+        .sortedWith(
+            compareByDescending<Triple<T, String, Int>> { it.third }
+                .thenBy { it.second.lowercase() }
+                .thenBy { it.second },
+        )
+        .map { it.first }
 
     private fun isMetadata(name: String): Boolean {
         val base = name.substringAfterLast('/')

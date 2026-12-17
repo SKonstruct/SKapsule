@@ -2,13 +2,13 @@ package com.skarm.launcher
 
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.os.Bundle
 import android.os.Build
+import android.os.Bundle
 import android.text.InputType
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextPaint
@@ -17,6 +17,7 @@ import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -24,29 +25,28 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.lifecycleScope
-import kotlin.random.Random
-import kotlinx.coroutines.delay
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
-import android.graphics.Bitmap
-import android.graphics.drawable.GradientDrawable
-import android.view.ViewGroup
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
-import com.skarm.launcher.databinding.ItemNewsBinding
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.withTimeoutOrNull
 import com.google.android.material.progressindicator.CircularProgressIndicatorSpec
 import com.google.android.material.progressindicator.IndeterminateDrawable
 import com.skarm.launcher.databinding.ActivityLauncherBinding
+import com.skarm.launcher.databinding.ItemNewsBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import kotlin.random.Random
 
 /** Launcher home: web or Steam login; buttons stay disabled until the JRE is unpacked. */
 class LauncherActivity : AppCompatActivity() {
@@ -58,8 +58,13 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The launcher's own splash (below) starts from the same picture, so the system one just ends.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (savedInstanceState == null && LauncherSplash.shouldPlay(this)) {
+            splash = LauncherSplash(this, binding.root.getChildAt(0) as ViewGroup).also { it.start() }
+        }
 
         val ver = try {
             packageManager.getPackageInfo(packageName, 0).versionName
@@ -157,12 +162,13 @@ class LauncherActivity : AppCompatActivity() {
         }
 
         binding.sidebarBtnShareLogs.setOnClickListener { LogExporter.captureAndShare(this) }
-        binding.sidebarBtnDownloadMods.setOnClickListener { downloadMods() }
+        binding.sidebarBtnMods.setOnClickListener { startActivity(Intent(this, ModsActivity::class.java)) }
         // No Apply button: the mods are applied by themselves when the folder changes (syncModsIfNeeded).
         binding.sidebarBtnResetGame.setOnClickListener { resetGameFiles() }
         binding.sidebarBtnOpenFolder.setOnClickListener { openFolder() }
         binding.sidebarBtnEditControls.setOnClickListener { openControlsEditor() }
         binding.sidebarBtnGraphicsSettings.setOnClickListener { openControlsEditor(settingsPage = true) }
+        binding.sidebarBtnWebsites.setOnClickListener { startActivity(Intent(this, WebToolsActivity::class.java)) }
         binding.sidebarBtnCheckUpdates.setOnClickListener { checkForUpdateNow() }
         binding.sidebarBtnGithub.setOnClickListener { openUrl("https://github.com/SKonstruct/SKapsule") }
         binding.sidebarBtnLanguage.setOnClickListener { showLanguageDialog() }
@@ -180,10 +186,6 @@ class LauncherActivity : AppCompatActivity() {
         }
 
         setUpGraphicsSettings()
-
-        // The button says Update when the modpack changed. GitHub is asked once per app start.
-        refreshModpackButton()
-        if (ModsDownloader.lastStatus == null) checkModpackStatus()
 
         binding.btnRamMinus.setOnClickListener { stepRam(-RamSettings.STEP_MB) }
         binding.btnRamPlus.setOnClickListener { stepRam(RamSettings.STEP_MB) }
@@ -210,13 +212,29 @@ class LauncherActivity : AppCompatActivity() {
 
     /** Share Logs needs something to send: a launch this install or a crash dump. Re-checked on resume (:game writes the marker). */
     override fun onDestroy() {
+        splash?.cancel()
         installReceiver?.let { runCatching { unregisterReceiver(it) } }
         installReceiver = null
         super.onDestroy()
     }
 
+    private val effects: EventEffects = EventEffects(this) { glass ->
+        effects.glass(binding.serverSelector, 24f, R.drawable.bg_server_selector)
+        // Inset to the buttons' own outline, which already draws the edge.
+        effects.glass(binding.modeToggleGroup, 20f, 0, insetDp = 4f, outline = false)
+        effects.cap(binding.btnLaunch, 26f)
+        effects.cap(binding.btnDonate, 22f)
+        effects.cap(binding.newsCard, 12f)
+    }
+
+    override fun onPause() {
+        effects.pause()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        effects.resume()
         refreshGraphicsSettings()
         setLaunchButtonLoading(false)
         // The game process can have found damaged files and invalidated them; repair before
@@ -344,13 +362,16 @@ class LauncherActivity : AppCompatActivity() {
         fun link(name: String, from: Int, url: String) {
             val start = text.indexOf(name, from)
             if (start < 0) return
-            styled.setSpan(object : ClickableSpan() {
-                override fun onClick(widget: View) = openUrl(url)
-                override fun updateDrawState(ds: TextPaint) {
-                    ds.color = Color.WHITE
-                    ds.isUnderlineText = true
-                }
-            }, start, start + name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            styled.setSpan(
+                object : ClickableSpan() {
+                    override fun onClick(widget: View) = openUrl(url)
+                    override fun updateDrawState(ds: TextPaint) {
+                        ds.color = getColor(R.color.brand_pink_text)
+                        ds.isUnderlineText = true
+                    }
+                },
+                start, start + name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
         }
         link("SirDank", 0, CREDIT_URL)
         link("SKradle", built.length, SKRADLE_URL)
@@ -461,7 +482,7 @@ class LauncherActivity : AppCompatActivity() {
         val pad = (resources.displayMetrics.density * 20).toInt()
         fun field(hint: Int, value: String, type: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply {
             setHint(hint)
-            inputType = InputType.TYPE_CLASS_TEXT or type or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS  // a variation without the class is not a password field
+            inputType = InputType.TYPE_CLASS_TEXT or type or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS // a variation without the class is not a password field
             setText(value)
         }
         val name = field(R.string.servers_name, existing?.name.orEmpty())
@@ -545,10 +566,7 @@ class LauncherActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setMessage(R.string.logout_confirm_message)
             .setPositiveButton(R.string.logout_confirm_yes) { _, _ ->
-                val cred = FrenchpressInstaller.credFile(this)
-                if (cred.exists()) {
-                    cred.delete()
-                }
+                FrenchpressInstaller.clearLogin(this)
                 binding.sidebarBtnLogout.visibility = View.GONE
                 binding.sidebarDividerLogout.visibility = View.GONE
                 Toast.makeText(this, R.string.toast_logged_out, Toast.LENGTH_SHORT).show()
@@ -557,7 +575,11 @@ class LauncherActivity : AppCompatActivity() {
             .show()
     }
 
+    private var ownsRuntimeInstall = false
+
     private fun ensureRuntime() {
+        // onResume follows onCreate: this instance's own install is already on screen, and waiting would re-run it after a failure.
+        if (installingRuntime && ownsRuntimeInstall) return
         if (installingRuntime) {
             // Another instance of this screen (recreated mid-install) owns the job. Wait for it
             // instead of starting a second extraction over the same directory.
@@ -582,6 +604,7 @@ class LauncherActivity : AppCompatActivity() {
         binding.setupGroup.visibility = View.VISIBLE
         binding.setupStatus.text = getString(R.string.setup_starting)
         installingRuntime = true
+        ownsRuntimeInstall = true
 
         lifecycleScope.launch {
             try {
@@ -599,16 +622,20 @@ class LauncherActivity : AppCompatActivity() {
                 // The screen going away is not a failed install; the work itself ran to the end.
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 Log.e(TAG, "Runtime install failed", t)
-                CrashReporting.report(
-                    "runtime_install_failed", t.toString(),
-                    mapOf("abis" to android.os.Build.SUPPORTED_ABIS.joinToString()),
-                )
+                // An x86 or 32-bit device cannot run the game: told to the user, not a defect.
+                if (t !is UserActionException) {
+                    CrashReporting.report(
+                        "runtime_install_failed", t.toString(),
+                        mapOf("abis" to android.os.Build.SUPPORTED_ABIS.joinToString()),
+                    )
+                }
                 // A bundled file that cannot be opened means the installed package is damaged
                 // or was replaced under a running app; installing again fixes it.
                 val hint = if (t is java.io.FileNotFoundException) "\n" + getString(R.string.runtime_reinstall_hint) else ""
                 binding.setupStatus.text = getString(R.string.runtime_setup_failed, t.message ?: "", hint)
             } finally {
                 installingRuntime = false
+                ownsRuntimeInstall = false
             }
         }
     }
@@ -627,7 +654,7 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun setLaunchButtonLoading(loading: Boolean) {
-        binding.btnLaunch.isEnabled = !loading  // a second tap would start a second launch
+        binding.btnLaunch.isEnabled = !loading // a second tap would start a second launch
         if (loading) {
             val spec = CircularProgressIndicatorSpec(this, null).apply {
                 indicatorColors = intArrayOf(Color.WHITE)
@@ -673,9 +700,13 @@ class LauncherActivity : AppCompatActivity() {
         // Steam tickets and the saved Spiral Knights account belong to Official; a private
         // server gets the stock logon window instead.
         val mode = if (server != null) LoginMode.Web else requested
+        // The running game has config.jar open and takes no new settings (singleTask): this launch only brings it back.
+        val gameAlive = isGameProcessRunning()
         lifecycleScope.launch {
             try {
                 val pointed = withContext(Dispatchers.IO) {
+                    if (gameAlive) return@withContext true
+                    SkInstaller.repairGameJars(this@LauncherActivity)
                     ServerConnection.apply(SkInstaller.homeDir(this@LauncherActivity), server)
                 }
                 if (!pointed && server != null) {
@@ -700,9 +731,13 @@ class LauncherActivity : AppCompatActivity() {
                 return@launch
             }
             val login = withContext(Dispatchers.IO) {
-                if (mode != LoginMode.Web) null
-                else if (server != null) ServerStore.credentials(this@LauncherActivity, server.id)
-                else WebAccountStore.load(this@LauncherActivity)
+                if (mode != LoginMode.Web) {
+                    null
+                } else if (server != null) {
+                    ServerStore.credentials(this@LauncherActivity, server.id)
+                } else {
+                    WebAccountStore.load(this@LauncherActivity)
+                }
             }
             startGame(mode, login, ServerConnection.desired(server).getValue("server_host"))
         }
@@ -719,6 +754,7 @@ class LauncherActivity : AppCompatActivity() {
         startActivity(
             Intent(this, if (signInFirst) GameSignInActivity::class.java else GameActivity::class.java).apply {
                 putExtra(EXTRA_LOGIN_MODE, mode.name)
+                putExtra(EXTRA_EVENT_THEME, EventTheme.active(this@LauncherActivity)?.name)
                 // Passed explicitly: GameActivity runs in :game, and that process can
                 // outlive a launch with a stale SharedPreferences cache of this value.
                 putExtra(EXTRA_MAX_HEAP_MB, RamSettings.get(this@LauncherActivity))
@@ -733,19 +769,23 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     /**
-     * Steam counts only Steam players, so each server's count is scaled by [PLAYER_ESTIMATE_MULT] and summed, as
-     * KnightLauncher does.
+     * The Knight Launcher service's own count (as SKradle shows); when it does not answer, Steam's count per server
+     * scaled by [PLAYER_ESTIMATE_MULT] and summed, which is why only that fallback has a breakdown.
      */
     private fun fetchPlayerCount() {
         lifecycleScope.launch {
-            val live = withContext(Dispatchers.IO) { steamPlayers(APPID_LIVE) }
-            val preview = withContext(Dispatchers.IO) { steamPlayers(APPID_PREVIEW) }
-            // Only give up when neither server answered; a dead preview leg must
-            // not hide the live number.
-            if (live < 0 && preview < 0) return@launch
-
-            playerCounts = Pair(maxOf(live, 0), maxOf(preview, 0))
-            val total = estimate(maxOf(live, 0)) + estimate(maxOf(preview, 0))
+            val service = withContext(Dispatchers.IO) { servicePlayers() }
+            var total = service
+            if (service > 0) {
+                playerCounts = null
+            } else {
+                val live = withContext(Dispatchers.IO) { steamPlayers(APPID_LIVE) }
+                val preview = withContext(Dispatchers.IO) { steamPlayers(APPID_PREVIEW) }
+                // Only give up when neither server answered; a dead preview leg must not hide the live number.
+                if (live < 0 && preview < 0) return@launch
+                playerCounts = Pair(maxOf(live, 0), maxOf(preview, 0))
+                total = estimate(maxOf(live, 0)) + estimate(maxOf(preview, 0))
+            }
             playerTotal = total
             if (total > 0 && ServerStore.selected(this@LauncherActivity) == null) {
                 binding.subtitle.text = getString(R.string.subtitle_player_count, total)
@@ -753,9 +793,23 @@ class LauncherActivity : AppCompatActivity() {
         }
     }
 
+    private fun servicePlayers(): Int = try {
+        val conn = (java.net.URL(PLAYER_SERVICE_URL).openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 5000
+            readTimeout = 5000
+        }
+        try {
+            org.json.JSONObject(conn.inputStream.bufferedReader().readText()).optInt("playerCount", -1)
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        -1
+    }
+
     private fun steamPlayers(appId: Int): Int = try {
         val url = java.net.URL(
-            "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$appId"
+            "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=$appId",
         )
         val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
             connectTimeout = 5000
@@ -785,7 +839,7 @@ class LauncherActivity : AppCompatActivity() {
                 getString(
                     R.string.player_count_breakdown,
                     live, estimate(live), preview, estimate(preview),
-                )
+                ),
             )
             .setPositiveButton(android.R.string.ok, null)
             .show()
@@ -821,6 +875,7 @@ class LauncherActivity : AppCompatActivity() {
                     showUpdateBanner(release)
                     showUpdateDialog(release)
                 }
+
                 cmp == 0 -> {
                     // A stale answer may have painted the title as a development build.
                     binding.title.text = "SKapsule v$localVer"
@@ -829,6 +884,7 @@ class LauncherActivity : AppCompatActivity() {
                         this@LauncherActivity, getString(R.string.update_up_to_date, localVer), Toast.LENGTH_LONG,
                     ).show()
                 }
+
                 else -> Toast.makeText(
                     this@LauncherActivity, getString(R.string.update_dev_build, localVer, release.version),
                     Toast.LENGTH_LONG,
@@ -848,22 +904,29 @@ class LauncherActivity : AppCompatActivity() {
                         showUpdateBanner(release)
                     }
                 }
+
                 AppUpdater.compareVersions(localVer, release.version) > 0 ->
                     showDevBuildIndicator(localVer)
             }
         }
     }
 
-
     /**
      * Swipeable carousel: with several events it starts on a random one and rotates every [NewsFeed.ROTATE_INTERVAL_MS]. The
      * first event is repeated after the last so the slide wraps forward, swapped for the real first page once it settles.
      * The card stays gone when there is nothing to show; sliding runs only while the screen is started.
      */
+    private var splash: LauncherSplash? = null
+
     private fun fetchNews() {
         lifecycleScope.launch {
             val events = NewsFeed.fetch(this@LauncherActivity)
-            if (events.isEmpty()) return@launch
+            EventTheme.update(this@LauncherActivity, events)
+            effects.resume()
+            if (events.isEmpty()) {
+                splash?.markReady()
+                return@launch
+            }
             binding.newsCard.visibility = View.VISIBLE
 
             val adapter = NewsAdapter(events)
@@ -873,6 +936,7 @@ class LauncherActivity : AppCompatActivity() {
             val start = Random.nextInt(events.size)
             pager.setCurrentItem(start, false)
             showNewsDots(events.size, start)
+            splash?.markReady()
 
             val restart = Channel<Unit>(Channel.CONFLATED)
             var dragged = false
@@ -885,6 +949,7 @@ class LauncherActivity : AppCompatActivity() {
                             dragged = true
                             restart.trySend(Unit)
                         }
+
                         ViewPager2.SCROLL_STATE_IDLE -> {
                             if (events.size > 1 && pager.currentItem == events.size) pager.setCurrentItem(0, false)
                             if (dragged) restart.trySend(Unit)
@@ -923,10 +988,13 @@ class LauncherActivity : AppCompatActivity() {
             val size = (6 * resources.displayMetrics.density).toInt()
             val gap = (3 * resources.displayMetrics.density).toInt()
             repeat(count) {
-                dots.addView(View(this), LinearLayout.LayoutParams(size, size).apply {
-                    marginStart = gap
-                    marginEnd = gap
-                })
+                dots.addView(
+                    View(this),
+                    LinearLayout.LayoutParams(size, size).apply {
+                        marginStart = gap
+                        marginEnd = gap
+                    },
+                )
             }
         }
         for (i in 0 until dots.childCount) {
@@ -938,16 +1006,14 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     /** One page per event, plus a repeat of the first when there is more than one (see [fetchNews]). */
-    private inner class NewsAdapter(private val events: List<NewsFeed.Event>) :
-        RecyclerView.Adapter<NewsAdapter.Page>() {
+    private inner class NewsAdapter(private val events: List<NewsFeed.Event>) : RecyclerView.Adapter<NewsAdapter.Page>() {
         private val bitmaps = HashMap<String, Bitmap?>()
 
         inner class Page(val views: ItemNewsBinding) : RecyclerView.ViewHolder(views.root)
 
         override fun getItemCount() = if (events.size > 1) events.size + 1 else events.size
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            Page(ItemNewsBinding.inflate(layoutInflater, parent, false))
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Page(ItemNewsBinding.inflate(layoutInflater, parent, false))
 
         override fun onBindViewHolder(holder: Page, position: Int) {
             val event = events[position % events.size]
@@ -1104,35 +1170,6 @@ class LauncherActivity : AppCompatActivity() {
         return ProgressDialogInfo(dialog, updateProgress)
     }
 
-    private fun downloadMods() {
-        val progressInfo = showProgressDialog(R.string.mod_sync_title, getString(R.string.progress_starting_download))
-
-        lifecycleScope.launch {
-            try {
-                val modsDir = File(SkInstaller.homeDir(this@LauncherActivity), "mods")
-                val stats = ModsDownloader.sync(modsDir, progressInfo.updateProgress)
-                progressInfo.dialog.dismissSafely()
-                refreshModpackButton()
-                Toast.makeText(
-                    this@LauncherActivity,
-                    "Download complete: ${stats.downloaded} downloaded, ${stats.skipped} skipped, ${stats.deleted} deleted",
-                    Toast.LENGTH_LONG,
-                ).show()
-                syncModsIfNeeded()
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                progressInfo.dialog.dismissSafely()
-                val offline = CrashReporting.isConnectionProblem(e)
-                if (!offline) CrashReporting.report("mods_download_failed", e.toString())
-                AlertDialog.Builder(this@LauncherActivity)
-                    .setTitle(R.string.download_failed)
-                    .setMessage(if (offline) getString(R.string.mods_download_offline) else e.message ?: getString(R.string.unknown_error))
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
-            }
-        }
-    }
-
     /** Mods rewrite the code jars the running game has open; changing them under it corrupts it. */
     private fun refuseWhileGameRuns(): Boolean {
         if (!isGameProcessRunning()) return false
@@ -1163,8 +1200,11 @@ class LauncherActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 var warnings = emptyList<String>()
-                if (apply) warnings = ModsApplier.apply(gameHome, progressInfo.updateProgress).warnings
-                else ModsApplier.remove(gameHome, progressInfo.updateProgress)
+                if (apply) {
+                    warnings = ModsApplier.apply(gameHome, progressInfo.updateProgress).warnings
+                } else {
+                    ModsApplier.remove(gameHome, progressInfo.updateProgress)
+                }
                 ModsSync.record(this@LauncherActivity, gameHome)
                 progressInfo.dialog.dismissSafely()
                 if (warnings.isNotEmpty()) {
@@ -1178,7 +1218,9 @@ class LauncherActivity : AppCompatActivity() {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 progressInfo.dialog.dismissSafely()
                 modSyncFailedKey = key
-                if (e !is UserActionException) CrashReporting.report(if (apply) "mods_apply_failed" else "mods_reset_failed", e.toString())
+                if (e !is UserActionException && !CrashReporting.isConnectionProblem(e)) {
+                    CrashReporting.report(if (apply) "mods_apply_failed" else "mods_reset_failed", e.toString())
+                }
                 AlertDialog.Builder(this@LauncherActivity)
                     .setTitle(if (apply) R.string.apply_failed else R.string.remove_failed)
                     .setMessage(e.message ?: getString(R.string.unknown_error))
@@ -1193,6 +1235,7 @@ class LauncherActivity : AppCompatActivity() {
     private fun resetGameFiles() {
         if (refuseWhileGameRuns() || modSyncRunning) return
         val progressInfo = showProgressDialog(R.string.mod_remove_title, getString(R.string.progress_starting_remove))
+        modSyncRunning = true
 
         lifecycleScope.launch {
             try {
@@ -1214,6 +1257,8 @@ class LauncherActivity : AppCompatActivity() {
                     .setMessage(e.message ?: getString(R.string.unknown_error))
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
+            } finally {
+                modSyncRunning = false
             }
         }
     }
@@ -1222,6 +1267,7 @@ class LauncherActivity : AppCompatActivity() {
 
     companion object {
         private const val LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+
         /** Process-wide: a recreated screen must not start a second install over the first. */
         @Volatile private var installingRuntime = false
 
@@ -1229,13 +1275,16 @@ class LauncherActivity : AppCompatActivity() {
 
         private const val DONATE_URL = "https://buymeacoffee.com/sirdankk"
         private const val CREDIT_URL = "https://dankware.alwaysdata.net/"
-        private const val SKRADLE_URL = "https://github.com/SKonstruct/SKradle"
+        private const val SKRADLE_URL = "https://skonstruct.github.io/skradle/"
         private const val NEWS_DOT_ON = 0xFFFFFFFF.toInt()
         private const val NEWS_DOT_OFF = 0x59FFFFFF
+
         // KnightLauncher's CustomColors.WARNING, with dark text as on its badge.
         private const val TAG = "LauncherActivity"
         const val EXTRA_LOGIN_MODE = "com.skarm.launcher.LOGIN_MODE"
+        const val EXTRA_EVENT_THEME = "com.skarm.launcher.EVENT_THEME"
         private const val PLAYER_ESTIMATE_MULT = 1.4f
+        private const val PLAYER_SERVICE_URL = "http://flamingo.knightlauncher.com:6060/player-count/history/?tz=UTC"
         private const val APPID_LIVE = 99900
         private const val APPID_PREVIEW = 99920
 
@@ -1260,30 +1309,17 @@ class LauncherActivity : AppCompatActivity() {
             getString(R.string.ram_free, RamSettings.availableMb(this), RamSettings.totalMb(this))
     }
 
-    private fun refreshModpackButton() {
-        binding.sidebarBtnDownloadMods.setText(
-            when (ModsDownloader.lastStatus?.state) {
-                ModsDownloader.PackState.UPDATE -> R.string.sidebar_update_mods
-                ModsDownloader.PackState.CURRENT -> R.string.sidebar_mods_current
-                else -> R.string.sidebar_download_mods
-            },
-        )
-    }
-
-    /** Offline or rate-limited is not an error here: the button just keeps its default. */
-    private fun checkModpackStatus() {
-        lifecycleScope.launch {
-            runCatching { ModsDownloader.checkStatus(File(SkInstaller.homeDir(this@LauncherActivity), "mods")) }
-            refreshModpackButton()
-        }
-    }
-
     /** True while the controls are being set from the stored values, so that does not write them back. */
     private var gfxUiUpdating = false
 
     private fun setUpGraphicsSettings() {
         binding.switchShaderEffects.setOnCheckedChangeListener { _, on ->
             if (!gfxUiUpdating) GfxSettings.setShaderEffects(this, on)
+        }
+        binding.switchEventEffects.setOnCheckedChangeListener { _, on ->
+            if (gfxUiUpdating) return@setOnCheckedChangeListener
+            EventTheme.setEnabled(this, on)
+            effects.resume()
         }
         refreshGraphicsSettings()
     }
@@ -1292,6 +1328,7 @@ class LauncherActivity : AppCompatActivity() {
     private fun refreshGraphicsSettings() {
         gfxUiUpdating = true
         binding.switchShaderEffects.isChecked = GfxSettings.shaderEffects(this)
+        binding.switchEventEffects.isChecked = EventTheme.enabled(this)
         gfxUiUpdating = false
     }
 }
