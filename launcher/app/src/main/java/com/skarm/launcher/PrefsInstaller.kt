@@ -32,7 +32,18 @@ object PrefsInstaller {
     /** [userPrefsRoot] must match `-Djava.util.prefs.userRoot` in sklauncher.c plus the JDK's `.java/.userPrefs` segment. */
     fun seedDefaults(userPrefsRoot: File) {
         val prefsXml = File(userPrefsRoot, "projectx/prefs.xml")
-        if (prefsXml.exists()) return // returning player — never clobber their settings
+        if (prefsXml.exists()) {
+            // Returning player: keep their choices, but a missing key leaves Auto Target at the game's default (on).
+            try {
+                val text = prefsXml.readText()
+                if (!text.contains("key=\"auto_target\"") && text.contains("</map>")) {
+                    prefsXml.writeText(text.replace("</map>", "  <entry key=\"auto_target\" value=\"false\"/>\n</map>"))
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to add auto_target to projectx prefs", t)
+            }
+            return
+        }
         try {
             prefsXml.parentFile?.mkdirs()
             prefsXml.writeText(DEFAULT_PROJECTX_PREFS)

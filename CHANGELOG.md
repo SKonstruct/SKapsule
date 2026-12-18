@@ -13,6 +13,9 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Changed
 
+- The news card on the home screen now swipes both ways, wrapping from the first item to the last and back.
+- **Haptic feedback** moved from the controls editor's Settings page to the side menu.
+- The game's loading screen now fades out instead of sliding away.
 - **The game's start screen uses one of the game's own loading pictures** behind the glyph instead of black: the ready room by default, and while Winterfest runs the Grinchlin assault one.
 - **Home credits**: "SirDank" and "SKradle" are in the brand pink, and SKradle links to https://skonstruct.github.io/skradle/.
 - **A dark, not black, look.** The launcher, Mods page and sign-in dialogs sit on the app icon's near-black gradient (`#1F1F1F` to `#0E0E0E`, surfaces `#262626` and `#303030`, the new brand tokens) instead of flat black; the game view stays black.
@@ -23,7 +26,7 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **New app icon**: a larger pink glyph with a darker-pink outline. The icon's ground follows the system theme (white in light mode, black in dark mode), and Android 13 themed icons use the glyph as one silhouette.
 - **Mods you switch off are not applied, and `.jar` mods are read like `.zip` ones.** Applying mods follows the Mods page (enabled mods, in the order shown).
 - **Spiral Knights websites inside the app.** "Web Tools" in the side menu opens the Auction House, Kozmas and the gate map viewer. Your sign-in is kept between runs, like a browser would. An open site stays open when you leave the page (the down arrow) and comes back when you reopen Web Tools, until you press Back to close it.
-- **Haptic feedback on the touch controls.** Buttons, toggles and the sticks give a short tick when pressed. "Haptic feedback" in the controls panel turns it off.
+- **Haptic feedback on the touch controls.** Buttons, toggles and the sticks give a short tick when pressed. "Haptic feedback" in the side menu turns it off.
 - **The SKapsule folder in the Files app shows only the game folder** (mods, resources), not the Java runtime, logs or the
   app's own program files, and the program jars in `code` are hidden. A folder you had already granted to another app
   needs granting again.
@@ -33,6 +36,9 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Fixed
 
+- **Graphics with Compatibility mode off:** other players, pets and NPCs showed as stretched colour streaks, then as floating hats and weapons with no body. Their skinning data now reaches the game's shaders, and the lighting highlight uploads correctly.
+- **Strafe button** now also sends the keyboard Strafe key, so it works under every control scheme.
+- **Auto Target** is off for existing installs that had no saved choice, as it already was for new ones.
 - **Steam sign-in no longer fails with "problem authenticating with Steam" on accounts that never added Spiral Knights.** The app now requests the free game licence and retries once.
 - **News banners are fetched again after 30 days**, so a picture changed behind the same address shows up (the old one stays if the refresh fails).
 - **Links in the game (forums, wiki) no longer fail with a "JDK" error in chat**; they open in the phone's browser again.

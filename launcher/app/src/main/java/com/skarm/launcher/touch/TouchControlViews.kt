@@ -91,7 +91,13 @@ internal object StrafeInput {
         val now = holding
         if (!force && now == pushed) return
         pushed = now
-        NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, now)
+        send(now)
+    }
+
+    // R3 and the keyboard binding (C) both mean Strafe in the game; sending both reaches it under any control scheme.
+    private fun send(down: Boolean) {
+        NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, down)
+        NativeBridge.onKeyEvent(KEY_STRAFE, if (down) 1 else 0, 0)
     }
 
     fun setLatched(on: Boolean) {
@@ -146,10 +152,11 @@ internal object StrafeInput {
     fun reassert() {
         if (!holding) return
         handler.removeCallbacks(repush)
-        NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, false)
+        send(false)
         handler.postDelayed(repush, REASSERT_GAP_MS)
     }
 
+    private const val KEY_STRAFE = 67 // GLFW_KEY_C
     private const val REASSERT_GAP_MS = 60L
     private const val TAP_SETTLE_MS = 120L
     private const val TAP_LINGER_MS = 250L

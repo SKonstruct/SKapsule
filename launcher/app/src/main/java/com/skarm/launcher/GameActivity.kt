@@ -1114,7 +1114,7 @@ open class GameActivity :
             bootDialog = null
             bootFailed = false
             binding.bootOverlay.animate()
-                .translationX(-binding.bootOverlay.width.toFloat())
+                .alpha(0f)
                 .setDuration(resources.getInteger(android.R.integer.config_mediumAnimTime).toLong())
                 .withEndAction { binding.bootOverlay.visibility = View.GONE }
         }

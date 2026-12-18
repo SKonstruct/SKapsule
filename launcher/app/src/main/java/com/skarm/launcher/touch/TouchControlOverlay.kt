@@ -168,13 +168,6 @@ class TouchControlOverlay @JvmOverloads constructor(
             // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
             Haptics.enabled = GfxSettings.haptics(context)
             addView(
-                switchRow(context.getString(R.string.gfx_haptics), "hapticsSwitch", Haptics.enabled) { on ->
-                    GfxSettings.setHaptics(context, on)
-                    Haptics.enabled = on
-                    if (on) Haptics.press(panel)
-                },
-            )
-            addView(
                 switchRow(context.getString(R.string.gfx_show_cursor), "cursorSwitch", GfxSettings.showCursor(context)) { on ->
                     GfxSettings.setShowCursor(context, on)
                     cursorChangeListener?.invoke(on)

@@ -934,14 +934,14 @@ class LauncherActivity : AppCompatActivity() {
             pager.adapter = adapter
             pager.isUserInputEnabled = events.size > 1
             val start = Random.nextInt(events.size)
-            pager.setCurrentItem(start, false)
+            pager.setCurrentItem(start + newsLead(events.size), false)
             showNewsDots(events.size, start)
             splash?.markReady()
 
             val restart = Channel<Unit>(Channel.CONFLATED)
             var dragged = false
             pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                override fun onPageSelected(position: Int) = showNewsDots(events.size, position % events.size)
+                override fun onPageSelected(position: Int) = showNewsDots(events.size, newsEvent(position, events.size))
 
                 override fun onPageScrollStateChanged(state: Int) {
                     when (state) {
@@ -951,7 +951,10 @@ class LauncherActivity : AppCompatActivity() {
                         }
 
                         ViewPager2.SCROLL_STATE_IDLE -> {
-                            if (events.size > 1 && pager.currentItem == events.size) pager.setCurrentItem(0, false)
+                            if (events.size > 1) {
+                                if (pager.currentItem == events.size + 1) pager.setCurrentItem(1, false)
+                                if (pager.currentItem == 0) pager.setCurrentItem(events.size, false)
+                            }
                             if (dragged) restart.trySend(Unit)
                             dragged = false
                         }
@@ -1005,18 +1008,22 @@ class LauncherActivity : AppCompatActivity() {
         }
     }
 
-    /** One page per event, plus a repeat of the first when there is more than one (see [fetchNews]). */
+    private fun newsLead(count: Int) = if (count > 1) 1 else 0
+
+    private fun newsEvent(position: Int, count: Int) = (position - newsLead(count) + count) % count
+
+    /** One page per event; with several, a copy of the last before and of the first after, so a swipe wraps both ways. */
     private inner class NewsAdapter(private val events: List<NewsFeed.Event>) : RecyclerView.Adapter<NewsAdapter.Page>() {
         private val bitmaps = HashMap<String, Bitmap?>()
 
         inner class Page(val views: ItemNewsBinding) : RecyclerView.ViewHolder(views.root)
 
-        override fun getItemCount() = if (events.size > 1) events.size + 1 else events.size
+        override fun getItemCount() = if (events.size > 1) events.size + 2 else events.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Page(ItemNewsBinding.inflate(layoutInflater, parent, false))
 
         override fun onBindViewHolder(holder: Page, position: Int) {
-            val event = events[position % events.size]
+            val event = events[newsEvent(position, events.size)]
             val views = holder.views
             val status = NewsFeed.statusLabel(this@LauncherActivity, event.startsAt, event.endsAt)
             // Evergreen events carry no window; drop the chip rather than inventing a countdown.
@@ -1321,6 +1328,9 @@ class LauncherActivity : AppCompatActivity() {
             EventTheme.setEnabled(this, on)
             effects.resume()
         }
+        binding.switchHaptics.setOnCheckedChangeListener { _, on ->
+            if (!gfxUiUpdating) GfxSettings.setHaptics(this, on)
+        }
         refreshGraphicsSettings()
     }
 
@@ -1329,6 +1339,7 @@ class LauncherActivity : AppCompatActivity() {
         gfxUiUpdating = true
         binding.switchShaderEffects.isChecked = GfxSettings.shaderEffects(this)
         binding.switchEventEffects.isChecked = EventTheme.enabled(this)
+        binding.switchHaptics.isChecked = GfxSettings.haptics(this)
         gfxUiUpdating = false
     }
 }

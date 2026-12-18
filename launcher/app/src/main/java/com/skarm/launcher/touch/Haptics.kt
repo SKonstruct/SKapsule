@@ -6,7 +6,7 @@ import android.view.View
 
 /** Touch-control feedback. Goes through the view, so the system "touch feedback" setting is honoured and no permission is needed. */
 object Haptics {
-    /** [com.skarm.launcher.GfxSettings.haptics], read once: presses are frequent and the setting is a file. The overlay's switch updates it. */
+    /** [com.skarm.launcher.GfxSettings.haptics], read once: presses are frequent and the setting is a file. Read when the overlay is built; the launcher sidebar owns the switch. */
     @Volatile var enabled = true
 
     fun press(view: View) = perform(view, HapticFeedbackConstants.VIRTUAL_KEY)
