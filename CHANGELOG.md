@@ -67,12 +67,7 @@ Notable changes per release. Versions are the git tags the APKs are built from
   are told to you but no longer reported as crashes.**
 - **The news feed and the update check read a bounded amount** (256 KB and 1 MB), banners declaring a huge canvas are
   skipped, and the update link must point at this app's GitHub releases.
-- Player bodies, armor and weapons that were missing or torn into spikes with "Compatibility mode" off (character select, Silverweave) now draw: the graphics layer's per-bone matrices were being dropped by the driver.
-- Silverweave: the File, Edit and View menus now show their items, the empty title bar no longer takes up the top of the screen, and the 3D view is drawn at full resolution instead of a blurry half-size picture. The on-screen buttons stay on top of the tool.
-- Silverweave no longer fails to open on a missing memory-allocator library.
-- Silverweave: the "Avoid screen edges" option now applies to the editor too.
-- The home sidebar entry is now labelled "Silverweave [BETA]".
-- In landscape, the home screen's left column sits a little below centre, level with the credits at the top left.
+- Player bodies, armor and weapons that were missing or torn into spikes with "Compatibility mode" off (character select) now draw: the graphics layer's per-bone matrices were being dropped by the driver.
 
 ## 3.0.0
 
