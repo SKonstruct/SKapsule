@@ -67,8 +67,8 @@ NATIVES_SRC="$LWJGL_SRC/bin/out"
 RELEASE_SRC="$LWJGL_SRC/bin/RELEASE"
 mkdir -p "$OUT_DIR"
 
-NATIVES_ZIP="$OUT_DIR/lwjgl-3.4.1-android-natives-$ARCH.zip"
-MODULES_ZIP="$OUT_DIR/lwjgl-3.4.1-android-modules.zip"
+NATIVES_ZIP="$OUT_DIR/lwjgl-3.4.3-android-natives-$ARCH.zip"
+MODULES_ZIP="$OUT_DIR/lwjgl-3.4.3-android-modules.zip"
 
 echo
 echo "=== packaging natives -> $NATIVES_ZIP ==="

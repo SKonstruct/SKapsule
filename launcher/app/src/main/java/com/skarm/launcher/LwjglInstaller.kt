@@ -7,15 +7,15 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
-/** Stages LWJGL 3.4.1 (AngelAuraMC Android build) onto internal storage. */
+/** Stages LWJGL 3.4.3 (AngelAuraMC Android build) onto internal storage. */
 object LwjglInstaller {
 
     private const val TAG = "LwjglInstaller"
     private const val DIR_NAME = "lwjgl"
     private const val STAMP_NAME = ".version"
-    private const val NATIVES_ASSET = "lwjgl/lwjgl-3.4.1-android-natives-arm64.zip"
-    private const val MODULES_ASSET = "lwjgl/lwjgl-3.4.1-android-modules.zip"
-    private const val VERSION = "3.4.1-aam-2026-05-21"
+    private const val NATIVES_ASSET = "lwjgl/lwjgl-3.4.3-android-natives-arm64.zip"
+    private const val MODULES_ASSET = "lwjgl/lwjgl-3.4.3-android-modules.zip"
+    private const val VERSION = "3.4.3-aam-2026-12-19"
 
     fun homeDir(context: Context): File = File(context.filesDir, DIR_NAME)
     fun libDir(context: Context): File = File(homeDir(context), "lib")

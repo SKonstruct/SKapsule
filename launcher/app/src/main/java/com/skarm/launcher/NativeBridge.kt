@@ -155,6 +155,19 @@ object NativeBridge {
         listener?.onCursorImage(width, height, rgba, hotX, hotY)
     }
 
+    /** Editor mode: the Swing windows as ARGB pixels, drawn over the game surface. */
+    interface AwtFrameListener {
+        fun onAwtFrame(width: Int, height: Int, argb: IntArray)
+    }
+
+    @Volatile
+    var awtFrameListener: AwtFrameListener? = null
+
+    @JvmStatic
+    fun onAwtFrame(width: Int, height: Int, argb: IntArray) {
+        awtFrameListener?.onAwtFrame(width, height, argb)
+    }
+
     // frenchpress brackets its auth with steamKeepAlive(true/false) (SkBootstrap.nativeSteamKeepAlive -> sklauncher.c). While
     // active, a foreground service keeps :game alive while the user tabs out to approve. Routed through the application
     // Context: the Activity's surface is destroyed during that tab-out.

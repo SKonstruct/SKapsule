@@ -74,7 +74,7 @@ export JAVA8_HOME
 NATIVES=(
     "gl4es|out/gl4es/jniLibs/arm64-v8a/libgl4es.so|build-gl4es-android.sh"
     "openal-soft|out/openal/jniLibs/arm64-v8a/libopenal.so|build-openal-android.sh"
-    "lwjgl3|out/lwjgl3/lwjgl-3.4.1-android-natives-arm64.zip|build-lwjgl3-android.sh"
+    "lwjgl3|out/lwjgl3/lwjgl-3.4.3-android-natives-arm64.zip|build-lwjgl3-android.sh"
     "caciocavallo17|out/cacio/cacio-shared.jar|build-cacio-android.sh"
 )
 

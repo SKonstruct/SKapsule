@@ -670,6 +670,7 @@ static jmethodID g_nb_take_credentials;  // takeSignInCredentials()Ljava/lang/St
 static jmethodID g_nb_take_guard_code;   // takeSignInGuardCode()Ljava/lang/String;
 static jmethodID g_nb_cursor_image;   // onCursorImage(II[BII)V
 static jmethodID g_nb_combat_state;   // onCombatState(I)V
+static jmethodID g_nb_awt_frame;      // onAwtFrame(II[I)V
 
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     g_art_vm = vm;
@@ -699,6 +700,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
                                                           "()Ljava/lang/String;");
         g_nb_cursor_image  = (*env)->GetStaticMethodID(env, cls, "onCursorImage", "(II[BII)V");
         g_nb_combat_state  = (*env)->GetStaticMethodID(env, cls, "onCombatState", "(I)V");
+        g_nb_awt_frame     = (*env)->GetStaticMethodID(env, cls, "onAwtFrame", "(II[I)V");
         (*env)->DeleteLocalRef(env, cls);
         LOGI("JNI_OnLoad: cached NativeBridge boot-overlay + Steam sign-in callbacks");
     } else {
@@ -977,6 +979,12 @@ static void *jvm_thread_main(void *arg) {
     snprintf(opt_appdir,      sizeof opt_appdir,      "-Dappdir=%s/sk",                jvm.app_files);
     snprintf(opt_rsrcdir,     sizeof opt_rsrcdir,     "-Dresource_dir=%s/sk/rsrc",     jvm.app_files);
     snprintf(opt_crucibledir, sizeof opt_crucibledir, "-Dcrucible.dir=%s/sk/crucible", jvm.app_files);
+    // The editors pack opens "rsrc" relative to the working directory, as the desktop launcher runs it from the game folder.
+    if (getenv("SK_EDITOR_CLASS")) {
+        char gamedir[1300];
+        snprintf(gamedir, sizeof gamedir, "%s/sk", jvm.app_files);
+        if (chdir(gamedir) != 0) LOGW("chdir %s failed: %d", gamedir, errno);
+    }
     // Redirect Linux-style /tmp to writable for Android to fix font loading
     snprintf(opt_tmpdir,      sizeof opt_tmpdir,      "-Djava.io.tmpdir=%s/sk/tmp",    jvm.app_files);
     // Writable HOME outside the getdown-managed sk/ tree, so updates never wipe it. Without writable user.home and prefs roots
@@ -1048,6 +1056,8 @@ static void *jvm_thread_main(void *arg) {
     ADD_OPT(opt_prefs_user);
     ADD_OPT(opt_prefs_sys);
     ADD_OPT("-Dorg.lwjgl.util.NoChecks=true");
+    // LWJGL 3.4 prefers mimalloc, whose native library is not shipped.
+    ADD_OPT("-Dorg.lwjgl.system.allocator=system");
     // Misnamed: it only stops froth-foamy loading the native libsteam_api.so (never shipped here); froth still issues its Steam
         // calls and falls back. Always set: frenchpress's shimmed SteamAPI.init() runs regardless and drives login via JavaSteam.
     ADD_OPT("-Dcom.threerings.froth.disable_steam_api=true");
@@ -1452,6 +1462,32 @@ static void glfw_set_cursor_impl(JNIEnv *env, jclass clazz, jint w, jint h, jbyt
     if (out) (*art)->DeleteLocalRef(art, out);
 }
 
+// The editors' Swing windows (cacio's screen buffer, ARGB) on their way to the activity's overlay.
+static void glfw_awt_frame_impl(JNIEnv *env, jclass clazz, jint w, jint h, jintArray argb) {
+    JNIEnv *art = art_env();
+    if (!art || !g_nb_cls || !g_nb_awt_frame || w <= 0 || h <= 0 || argb == NULL) return;
+    jsize n = (*env)->GetArrayLength(env, argb);
+    if ((jlong)w * h != n) return;
+    jint *buf = (jint *)malloc((size_t)n * sizeof(jint));
+    if (!buf) return;
+    (*env)->GetIntArrayRegion(env, argb, 0, n, buf);
+    jintArray out = (*art)->NewIntArray(art, n);
+    if (out) {
+        (*art)->SetIntArrayRegion(art, out, 0, n, buf);
+        (*art)->CallStaticVoidMethod(art, g_nb_cls, g_nb_awt_frame, w, h, out);
+        (*art)->DeleteLocalRef(art, out);
+    }
+    if ((*art)->ExceptionCheck(art)) (*art)->ExceptionClear(art);
+    free(buf);
+}
+
+// Where the editors' 3D canvas sits in the surface (see gl4es_skgfx_set_canvas_rect).
+static void glfw_canvas_rect_impl(JNIEnv *env, jclass clazz, jint x, jint y, jint w, jint h, jint cw, jint ch) {
+    static void (*set_rect)(int, int, int, int, int, int);
+    if (!set_rect && g_gl4es_handle) set_rect = dlsym(g_gl4es_handle, "gl4es_skgfx_set_canvas_rect");
+    if (set_rect) set_rect(x, y, w, h, cw, ch);
+}
+
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_bootstrap_SkBootstrap_registerGlfwNatives(JNIEnv *env, jclass thiz,
                                                                   jclass glfwClass) {
@@ -1463,6 +1499,8 @@ Java_com_skarm_launcher_bootstrap_SkBootstrap_registerGlfwNatives(JNIEnv *env, j
         { "nativeGamepadPresent",     "()Z",    (void *)glfw_gamepad_present_impl },
         { "nativeGetGamepadState",    "([B[F)Z",(void *)glfw_get_gamepad_state_impl },
         { "nativeSetCursor",          "(II[BII)V", (void *)glfw_set_cursor_impl },
+        { "nativeAwtFrame",           "(II[I)V",   (void *)glfw_awt_frame_impl },
+        { "nativeCanvasRect",         "(IIIIII)V", (void *)glfw_canvas_rect_impl },
     };
     jint rc = (*env)->RegisterNatives(env, glfwClass, m, sizeof(m) / sizeof(m[0]));
     if (rc != 0) {

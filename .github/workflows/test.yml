@@ -60,7 +60,7 @@ jobs:
       - name: Stand in for the staged LWJGL zip
         run: |
           mkdir -p launcher/app/src/main/assets/lwjgl
-          python3 -c "import zipfile; zipfile.ZipFile('launcher/app/src/main/assets/lwjgl/lwjgl-3.4.1-android-modules.zip', 'w').close()"
+          python3 -c "import zipfile; zipfile.ZipFile('launcher/app/src/main/assets/lwjgl/lwjgl-3.4.3-android-modules.zip', 'w').close()"
 
       - name: App unit tests
         working-directory: launcher

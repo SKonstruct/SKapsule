@@ -12,6 +12,17 @@
         android:layout_height="match_parent" />
 
     <!-- Touch Control overlay: hosts dynamic touch joysticks and buttons, and Edit mode UI. -->
+    <!-- Editor mode only: the editor's Swing windows (cacio's screen buffer), transparent where the 3D view shows. Under the touch controls and the host's buttons. -->
+    <ImageView
+        android:id="@+id/awt_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:visibility="gone"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no" />
+
     <com.skarm.launcher.touch.TouchControlOverlay
         android:id="@+id/touch_overlay"
         android:layout_width="match_parent"

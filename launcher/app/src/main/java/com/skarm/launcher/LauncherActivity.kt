@@ -1,6 +1,7 @@
 package com.skarm.launcher
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -46,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.io.IOException
 import kotlin.random.Random
 
 /** Launcher home: web or Steam login; buttons stay disabled until the JRE is unpacked. */
@@ -58,6 +60,11 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Debug builds only: adb start with the editor's class name, for testing the pack's tools. Silverweave goes the way its button does.
+        intent.getStringExtra(EXTRA_EDITOR_CLASS)?.takeIf { applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+            ?.let { editor ->
+                window.decorView.post { if (editor == EditorsPack.SILVERWEAVE) openSilverweave() else startEditor(editor) }
+            }
         // The launcher's own splash (below) starts from the same picture, so the system one just ends.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
         binding = ActivityLauncherBinding.inflate(layoutInflater)
@@ -163,6 +170,7 @@ class LauncherActivity : AppCompatActivity() {
 
         binding.sidebarBtnShareLogs.setOnClickListener { LogExporter.captureAndShare(this) }
         binding.sidebarBtnMods.setOnClickListener { startActivity(Intent(this, ModsActivity::class.java)) }
+        binding.sidebarBtnSilverweave.setOnClickListener { openSilverweave() }
         // No Apply button: the mods are applied by themselves when the folder changes (syncModsIfNeeded).
         binding.sidebarBtnResetGame.setOnClickListener { resetGameFiles() }
         binding.sidebarBtnOpenFolder.setOnClickListener { openFolder() }
@@ -748,6 +756,56 @@ class LauncherActivity : AppCompatActivity() {
             .setPositiveButton(android.R.string.ok, null).show()
     }
 
+    private fun openSilverweave() {
+        if (!File(filesDir, "sk/code/projectx-pcode.jar").isFile) {
+            Toast.makeText(this, R.string.silverweave_needs_game, Toast.LENGTH_LONG).show()
+            return
+        }
+        val button = binding.sidebarBtnSilverweave
+        button.isEnabled = false
+        val progress = AlertDialog.Builder(this).setMessage(R.string.silverweave_checking).setCancelable(false).show()
+        lifecycleScope.launch {
+            try {
+                // Offline with a pack already here is fine: the stored one is used.
+                val newest = try { EditorsPack.fetchManifest() } catch (e: UserActionException) {
+                    if (EditorsPack.installed(this@LauncherActivity) == null) throw e else null
+                }
+                if (newest != null && newest.jarSha256 != EditorsPack.installed(this@LauncherActivity)?.jarSha256) {
+                    EditorsPack.download(this@LauncherActivity, newest) { pct ->
+                        runOnUiThread { progress.setMessage(getString(R.string.silverweave_downloading, pct)) }
+                    }
+                }
+                val pack = EditorsPack.installed(this@LauncherActivity) ?: throw UserActionException("The editors were not stored.")
+                progress.dismiss()
+                if (pack.gameCodeSha256 != EditorsPack.gameCodeSha256(this@LauncherActivity)) {
+                    AlertDialog.Builder(this@LauncherActivity)
+                        .setTitle(R.string.silverweave_mismatch_title)
+                        .setMessage(R.string.silverweave_mismatch_message)
+                        .setPositiveButton(R.string.silverweave_open_anyway) { _, _ -> startEditor(EditorsPack.SILVERWEAVE) }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                } else {
+                    startEditor(EditorsPack.SILVERWEAVE)
+                }
+            } catch (e: IOException) {
+                progress.dismiss()
+                Toast.makeText(this@LauncherActivity, getString(R.string.silverweave_failed, e.message), Toast.LENGTH_LONG).show()
+            } finally {
+                button.isEnabled = true
+            }
+        }
+    }
+
+    private fun startEditor(editorClass: String) {
+        startActivity(
+            Intent(this, GameActivity::class.java).apply {
+                putExtra(EXTRA_LOGIN_MODE, LoginMode.Web.name)
+                putExtra(EXTRA_MAX_HEAP_MB, RamSettings.get(this@LauncherActivity))
+                putExtra(EXTRA_EDITOR_CLASS, editorClass)
+            },
+        )
+    }
+
     private fun startGame(mode: LoginMode, login: WebAccountStore.Account?, host: String) {
         // A first Steam sign-in shows its QR in portrait, whatever way this screen is turned, before the game goes landscape.
         val signInFirst = mode == LoginMode.Steam && !FrenchpressInstaller.credFile(this).exists()
@@ -1299,6 +1357,7 @@ class LauncherActivity : AppCompatActivity() {
         const val EXTRA_WEB_USER = "com.skarm.launcher.WEB_USER"
         const val EXTRA_WEB_PASS = "com.skarm.launcher.WEB_PASS"
         const val EXTRA_LOGIN_HOST = "com.skarm.launcher.LOGIN_HOST"
+        const val EXTRA_EDITOR_CLASS = "com.skarm.launcher.EDITOR_CLASS"
     }
 
     private fun stepRam(deltaMb: Int) {

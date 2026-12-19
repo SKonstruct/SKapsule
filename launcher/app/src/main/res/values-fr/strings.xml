@@ -321,4 +321,12 @@
     <string name="mods_refuse_unreadable">illisible</string>
     <string name="mods_refuse_copy">copie impossible</string>
     <string name="mods_refuse_too_many">trop de mods portent ce nom</string>
+    <string name="sidebar_silverweave">Silverweave [BETA]</string>
+    <string name="silverweave_needs_game">Launch the game once first: Silverweave uses its files.</string>
+    <string name="silverweave_checking">Checking Silverweave…</string>
+    <string name="silverweave_downloading">Downloading Silverweave… %1$d%%</string>
+    <string name="silverweave_failed">Silverweave could not start: %1$s</string>
+    <string name="silverweave_mismatch_title">Different game version</string>
+    <string name="silverweave_mismatch_message">This Silverweave was built for another version of the game, so parts of it may not work. Open it anyway?</string>
+    <string name="silverweave_open_anyway">Open anyway</string>
 </resources>

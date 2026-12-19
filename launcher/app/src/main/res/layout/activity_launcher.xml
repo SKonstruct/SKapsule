@@ -382,6 +382,19 @@
                 app:iconSize="20dp"
                 app:iconPadding="12dp" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/sidebar_btn_silverweave"
+                style="@style/Widget.Material3.Button.TextButton.Icon"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="50dp"
+                android:gravity="start|center_vertical"
+                android:text="@string/sidebar_silverweave"
+                android:textColor="#FFFFFF"
+                app:icon="@drawable/ic_build"
+                app:iconTint="#FFFFFF"
+                app:iconSize="20dp"
+                app:iconPadding="12dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sidebar_btn_edit_controls"

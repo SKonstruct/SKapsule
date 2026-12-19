@@ -180,7 +180,7 @@ client expects on a platform Android lacks:
 | **JRE 25**       | the Java runtime the game runs on                         | bundled asset                                                              |
 | **gl4es**        | translates the game's OpenGL calls to OpenGL ES           | [`gl4es`](https://github.com/SKonstruct/gl4es) submodule                   |
 | **openal-soft**  | audio                                                     | [`openal-soft`](https://github.com/SKonstruct/openal-soft) submodule       |
-| **LWJGL 3.4.1**  | windowing / GL / input bindings (Android-native build)    | [`lwjgl3`](https://github.com/SKonstruct/lwjgl3) submodule                 |
+| **LWJGL 3.4.3**  | windowing / GL / input bindings (Android-native build)    | [`lwjgl3`](https://github.com/SKonstruct/lwjgl3) submodule                 |
 | **caciocavallo** | headless AWT bridge (the game uses AWT/Swing for some UI) | [`caciocavallo17`](https://github.com/SKonstruct/caciocavallo17) submodule |
 | **frenchpress**  | Steam sign-in (QR code / Steam app / username and password) | [`frenchpress`](https://github.com/SKonstruct/frenchpress) submodule       |
 | **skgfx**        | FPS counter, sharpening, Sharp HUD (shared with iOS)      | [`skgfx`](https://github.com/SKonstruct/skgfx) submodule (MIT)             |

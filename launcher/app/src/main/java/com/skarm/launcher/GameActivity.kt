@@ -116,6 +116,11 @@ open class GameActivity :
     // Render scale: setFixedSize decouples the framebuffer and the compositor upscales it. fullSurface* is the native size
     // from the first surfaceChanged; currentBuffer* is what native is running at.
     private var renderScale = 1.0f
+
+    private val editorMode get() = !intent.getStringExtra(LauncherActivity.EXTRA_EDITOR_CLASS).isNullOrEmpty()
+
+    /** The editors are desktop windows: they run on a screen about 240 dpi wide (the buffer shrinks, the overlay stretches it back). */
+    private fun editorRenderScale() = 1f / (resources.displayMetrics.densityDpi / 240f).coerceIn(1f, 2.5f)
     private var fullSurfaceWidth = 0
     private var fullSurfaceHeight = 0
     private var currentBufferWidth = 0
@@ -234,6 +239,7 @@ open class GameActivity :
         // Boot-phase status from the JVM via native; the overlay covers the black gap until the first one.
         NativeBridge.setBootListener(this)
         NativeBridge.setCursorListener(this)
+        if (editorMode) wireAwtOverlay()
         // The Steam sign-in QR routes here too; frenchpress polls for Cancel while it shows.
         NativeBridge.setSignInListener(this)
 
@@ -249,10 +255,12 @@ open class GameActivity :
         val layoutLibrary = LayoutLibraryController(this, binding.touchOverlay)
         binding.touchOverlay.layoutLibraryRequestListener = { layoutLibrary.show() }
 
-        renderScale = binding.touchOverlay.currentRenderScale()
+        renderScale = if (editorMode) editorRenderScale() else binding.touchOverlay.currentRenderScale()
         binding.touchOverlay.renderScaleChangeListener = { scale ->
-            renderScale = scale
-            applyRenderScale()
+            if (!editorMode) {
+                renderScale = scale
+                applyRenderScale()
+            }
         }
         sharpenPercent = GfxSettings.sharpenPercent(this)
         sharpHud = GfxSettings.sharpHud(this)
@@ -320,6 +328,15 @@ open class GameActivity :
         webUser = intent.getStringExtra(LauncherActivity.EXTRA_WEB_USER).orEmpty()
         webPass = intent.getStringExtra(LauncherActivity.EXTRA_WEB_PASS).orEmpty()
         loginHost = intent.getStringExtra(LauncherActivity.EXTRA_LOGIN_HOST).orEmpty()
+        // Per launch, as the login host: this process can outlive one.
+        val editor = intent.getStringExtra(LauncherActivity.EXTRA_EDITOR_CLASS)
+        if (editor.isNullOrEmpty()) {
+            Os.unsetenv("SK_EDITOR_CLASS")
+            Os.unsetenv("SK_EDITOR_JAR")
+        } else {
+            Os.setenv("SK_EDITOR_CLASS", editor, true)
+            Os.setenv("SK_EDITOR_JAR", EditorsPack.jar(this).absolutePath, true)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -373,6 +390,41 @@ open class GameActivity :
         }
         NativeBridge.onGamepadConnected(present)
     }
+
+    private var editorScrolling = false
+    private var editorScrollY = 0f
+
+    /** Swing has no touch scrolling: two fingers moving up or down turn the mouse wheel. The first finger's press is cancelled. */
+    private fun editorScroll(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> if (ev.pointerCount == 2 && !editorScrolling) {
+                editorScrolling = true
+                editorScrollY = (ev.getY(0) + ev.getY(1)) / 2
+                val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(cancel)
+                cancel.recycle()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> if (editorScrolling && ev.pointerCount >= 2) {
+                val y = (ev.getY(0) + ev.getY(1)) / 2
+                val step = 40 * resources.displayMetrics.density
+                val ticks = ((y - editorScrollY) / step).toInt()
+                if (ticks != 0) {
+                    NativeBridge.onScroll(ticks)
+                    editorScrollY += ticks * step
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (editorScrolling) {
+                editorScrolling = false
+                return true
+            }
+        }
+        return editorScrolling
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        if (editorMode && editorScroll(ev)) true else super.dispatchTouchEvent(ev)
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // SOURCE_DPAD alone is not enough: Android tags keyboards with it (arrow keys), which swallowed the arrows before
@@ -713,9 +765,13 @@ open class GameActivity :
                 LwjglInstaller.libDir(this).absolutePath,
                 applicationInfo.nativeLibraryDir,
             ).joinToString(":")
+            // The editors find the game's jar by name through the system class loader (Silverweave's item catalog).
+            val gameJar = if (intent.getStringExtra(LauncherActivity.EXTRA_EDITOR_CLASS).isNullOrEmpty()) "" else
+                File(filesDir, "sk/code/projectx-pcode.jar").absolutePath
             val classpath = listOf(
                 SkInstaller.bootstrapClasspath(this),
                 LwjglInstaller.classpath(this),
+                gameJar,
             ).filter { it.isNotEmpty() }.joinToString(":")
             val cacioDir = CacioInstaller.stage(this).absolutePath
             // frenchpress only in Steam mode: its stored-token priority would override an explicit Play(Web). Keeping it off the
@@ -756,8 +812,8 @@ open class GameActivity :
                 frenchpressJar = frenchpressJar,
                 credFile = credFile,
                 binDir = binDir,
-                screenWidth = sw,
-                screenHeight = sh,
+                screenWidth = if (editorMode) (sw * renderScale).roundToInt() else sw,
+                screenHeight = if (editorMode) (sh * renderScale).roundToInt() + EDITOR_TITLE_ROWS else sh,
                 maxHeapMb = intent.getIntExtra(LauncherActivity.EXTRA_MAX_HEAP_MB, 0)
                     .takeIf { it > 0 } ?: RamSettings.get(this),
             )
@@ -768,8 +824,9 @@ open class GameActivity :
 
     private fun applyGfxConfig() {
         if (fullSurfaceWidth == 0 || fullSurfaceHeight == 0) return
-        offscreenPath = GfxSettings.usesOffscreen(renderScale, sharpenPercent, sharpHud, shaderEffects)
-        NativeBridge.setGfxFx(shaderEffects)
+        offscreenPath = !editorMode && GfxSettings.usesOffscreen(renderScale, sharpenPercent, sharpHud, shaderEffects)
+        // The effect chain would redirect the framebuffer the editors' canvas viewport is mapped into.
+        NativeBridge.setGfxFx(shaderEffects && !editorMode)
         NativeBridge.setGfxConfig(
             offscreenPath, renderScale, sharpenPercent / 100f, sharpHud, fullSurfaceWidth, fullSurfaceHeight,
         )
@@ -815,6 +872,7 @@ open class GameActivity :
                 val lp = view.layoutParams as android.widget.FrameLayout.LayoutParams
                 lp.setMargins(left, 0, right, 0)
                 view.layoutParams = lp
+                setAwtOverlayMargins(left, right)
                 insets
             }
             ViewCompat.requestApplyInsets(surface)
@@ -824,8 +882,17 @@ open class GameActivity :
                 it.setMargins(0, 0, 0, 0)
                 surface.layoutParams = it
             }
+            setAwtOverlayMargins(0, 0)
         }
         binding.root.post { layoutCursor() }
+    }
+
+    // The editors' picture is stretched over the surface, so it takes the surface's margins.
+    private fun setAwtOverlayMargins(left: Int, right: Int) {
+        (binding.awtOverlay.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let {
+            it.setMargins(left, 0, right, 0)
+            binding.awtOverlay.layoutParams = it
+        }
     }
 
     // The game's own cursor art (NativeBridge.CursorListener), drawn at its cursor point (touch, trackpad and mouse all move
@@ -854,6 +921,20 @@ open class GameActivity :
             cursorHotY = hotY
             binding.mouseCursor.setImageBitmap(bitmap)
             layoutCursor()
+        }
+    }
+
+    private var awtBitmap: Bitmap? = null
+
+    private fun wireAwtOverlay() {
+        binding.awtOverlay.visibility = View.VISIBLE
+        NativeBridge.awtFrameListener = object : NativeBridge.AwtFrameListener {
+            override fun onAwtFrame(width: Int, height: Int, argb: IntArray) {
+                val bitmap = awtBitmap?.takeIf { it.width == width && it.height == height }
+                    ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { awtBitmap = it }
+                bitmap.setPixels(argb, 0, width, 0, 0, width, height)
+                runOnUiThread { binding.awtOverlay.setImageBitmap(bitmap); binding.awtOverlay.invalidate() }
+            }
         }
     }
 
@@ -937,7 +1018,8 @@ open class GameActivity :
         applyGfxConfig()
         // With the offscreen path the surface stays native-sized: the pass does the scaling (and the
         // sharpening) on its way to the window, instead of the compositor.
-        val factor = if (offscreenPath) 1f else renderScale
+        // The editors' 3D view stays at full resolution; only their Swing screen is shrunk.
+        val factor = if (offscreenPath || editorMode) 1f else renderScale
         val targetW = max(1, (fullSurfaceWidth * factor).roundToInt())
         val targetH = max(1, (fullSurfaceHeight * factor).roundToInt())
         if (targetW == currentBufferWidth && targetH == currentBufferHeight) return
@@ -1072,6 +1154,7 @@ open class GameActivity :
         bootHandler.removeCallbacksAndMessages(null)
         NativeBridge.setBootListener(null)
         NativeBridge.setCursorListener(null)
+        NativeBridge.awtFrameListener = null
         NativeBridge.combatListener = null
         NativeBridge.setSignInListener(null)
         // A recreated activity gets the QR replayed; one that is going away takes the sign-in with it.
@@ -1404,6 +1487,9 @@ open class GameActivity :
 
     companion object {
         const val TAG = "GameActivity"
+
+        // The editors' frame has an empty title bar that the overlay crops, so the screen is taller by its height.
+        private const val EDITOR_TITLE_ROWS = 35
 
         private const val STEAM_PACKAGE = "com.valvesoftware.android.steam.community"
 
