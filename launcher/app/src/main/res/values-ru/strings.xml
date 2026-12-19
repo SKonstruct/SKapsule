@@ -17,7 +17,7 @@
     <string name="gfx_sharp_hud">Четкий интерфейс</string>
     <string name="gfx_unlock_low_res">Разблокировать низкие разрешения</string>
     <string name="gfx_shader_effects">Шейдерные эффекты (эксперим.)</string>
-    <string name="pref_event_effects">Event effects</string>
+    <string name="pref_event_effects">Эффекты событий</string>
     <string name="game_stopped_title">Игра остановлена</string>
     <string name="game_stopped_message">Произошла ошибка, продолжение невозможно. Поделитесь журналом для устранения неполадок, затем выйдите и запустите снова.</string>
     <string name="boot_keep_waiting">Продолжать ожидание</string>
@@ -322,11 +322,11 @@
     <string name="mods_refuse_copy">не удалось скопировать</string>
     <string name="mods_refuse_too_many">слишком много модов с таким именем</string>
     <string name="sidebar_silverweave">Silverweave [BETA]</string>
-    <string name="silverweave_needs_game">Launch the game once first: Silverweave uses its files.</string>
-    <string name="silverweave_checking">Checking Silverweave…</string>
-    <string name="silverweave_downloading">Downloading Silverweave… %1$d%%</string>
-    <string name="silverweave_failed">Silverweave could not start: %1$s</string>
-    <string name="silverweave_mismatch_title">Different game version</string>
-    <string name="silverweave_mismatch_message">This Silverweave was built for another version of the game, so parts of it may not work. Open it anyway?</string>
-    <string name="silverweave_open_anyway">Open anyway</string>
+    <string name="silverweave_needs_game">Сначала запустите игру один раз: Silverweave использует её файлы.</string>
+    <string name="silverweave_checking">Проверка Silverweave…</string>
+    <string name="silverweave_downloading">Загрузка Silverweave… %1$d%%</string>
+    <string name="silverweave_failed">Не удалось запустить Silverweave: %1$s</string>
+    <string name="silverweave_mismatch_title">Другая версия игры</string>
+    <string name="silverweave_mismatch_message">Эта сборка Silverweave создана для другой версии игры, поэтому часть функций может не работать. Всё равно открыть?</string>
+    <string name="silverweave_open_anyway">Всё равно открыть</string>
 </resources>

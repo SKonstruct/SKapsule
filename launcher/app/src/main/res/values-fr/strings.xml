@@ -17,7 +17,7 @@
     <string name="gfx_sharp_hud">HUD net</string>
     <string name="gfx_unlock_low_res">Débloquer les résolutions plus basses</string>
     <string name="gfx_shader_effects">Effets de shaders (expérimental)</string>
-    <string name="pref_event_effects">Event effects</string>
+    <string name="pref_event_effects">Effets d\'événements</string>
     <string name="game_stopped_title">Le jeu s\'est arrêté</string>
     <string name="game_stopped_message">Une erreur est survenue et le jeu ne peut pas continuer. Partagez le journal pour corriger le problème, puis quittez et relancez.</string>
     <string name="boot_keep_waiting">Continuer d\'attendre</string>
@@ -322,11 +322,11 @@
     <string name="mods_refuse_copy">copie impossible</string>
     <string name="mods_refuse_too_many">trop de mods portent ce nom</string>
     <string name="sidebar_silverweave">Silverweave [BETA]</string>
-    <string name="silverweave_needs_game">Launch the game once first: Silverweave uses its files.</string>
-    <string name="silverweave_checking">Checking Silverweave…</string>
-    <string name="silverweave_downloading">Downloading Silverweave… %1$d%%</string>
-    <string name="silverweave_failed">Silverweave could not start: %1$s</string>
-    <string name="silverweave_mismatch_title">Different game version</string>
-    <string name="silverweave_mismatch_message">This Silverweave was built for another version of the game, so parts of it may not work. Open it anyway?</string>
-    <string name="silverweave_open_anyway">Open anyway</string>
+    <string name="silverweave_needs_game">Lancez d\'abord le jeu une fois : Silverweave utilise ses fichiers.</string>
+    <string name="silverweave_checking">Vérification de Silverweave…</string>
+    <string name="silverweave_downloading">Téléchargement de Silverweave… %1$d%%</string>
+    <string name="silverweave_failed">Impossible de démarrer Silverweave : %1$s</string>
+    <string name="silverweave_mismatch_title">Autre version du jeu</string>
+    <string name="silverweave_mismatch_message">Cette version de Silverweave a été compilée pour une autre version du jeu ; certaines parties risquent de ne pas fonctionner. L\'ouvrir quand même ?</string>
+    <string name="silverweave_open_anyway">Ouvrir quand même</string>
 </resources>

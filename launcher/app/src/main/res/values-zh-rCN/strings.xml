@@ -17,7 +17,7 @@
     <string name="gfx_sharp_hud">清晰HUD</string>
     <string name="gfx_unlock_low_res">解锁更低分辨率</string>
     <string name="gfx_shader_effects">着色器特效（实验性）</string>
-    <string name="pref_event_effects">Event effects</string>
+    <string name="pref_event_effects">活动特效</string>
     <string name="game_stopped_title">游戏已停止</string>
     <string name="game_stopped_message">发生错误导致游戏无法继续。请分享日志以便排查修复，然后退出并重新启动。</string>
     <string name="boot_keep_waiting">继续等待</string>
@@ -322,11 +322,11 @@
     <string name="mods_refuse_copy">无法复制</string>
     <string name="mods_refuse_too_many">同名模组过多</string>
     <string name="sidebar_silverweave">Silverweave [BETA]</string>
-    <string name="silverweave_needs_game">Launch the game once first: Silverweave uses its files.</string>
-    <string name="silverweave_checking">Checking Silverweave…</string>
-    <string name="silverweave_downloading">Downloading Silverweave… %1$d%%</string>
-    <string name="silverweave_failed">Silverweave could not start: %1$s</string>
-    <string name="silverweave_mismatch_title">Different game version</string>
-    <string name="silverweave_mismatch_message">This Silverweave was built for another version of the game, so parts of it may not work. Open it anyway?</string>
-    <string name="silverweave_open_anyway">Open anyway</string>
+    <string name="silverweave_needs_game">请先启动一次游戏：Silverweave需要使用其文件。</string>
+    <string name="silverweave_checking">正在检查Silverweave…</string>
+    <string name="silverweave_downloading">正在下载Silverweave…%1$d%%</string>
+    <string name="silverweave_failed">无法启动Silverweave：%1$s</string>
+    <string name="silverweave_mismatch_title">游戏版本不同</string>
+    <string name="silverweave_mismatch_message">此Silverweave为其他游戏版本构建，部分功能可能无法使用。仍要打开吗？</string>
+    <string name="silverweave_open_anyway">仍要打开</string>
 </resources>
