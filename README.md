@@ -1,4 +1,8 @@
-# SKapsule
+<p align="center">
+  <img src=".github/icon-256.png" alt="SKapsule" width="112" height="112">
+</p>
+
+<h1 align="center">SKapsule</h1>
 
 An unofficial Android (arm64) port of **Spiral Knights**.
 
