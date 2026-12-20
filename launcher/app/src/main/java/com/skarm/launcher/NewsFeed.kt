@@ -26,6 +26,7 @@ object NewsFeed {
 
     // The service answers 500 unless the User-Agent is KnightLauncher's and the id is a name-based (v3) UUID. Like
     // KnightLauncher's, the id is made once per install; it is random, not derived from the device or the player.
+    private const val STATUS_URL = "http://flamingo.knightlauncher.com:6060/status/"
     internal const val URL_BASE = "http://flamingo.knightlauncher.com:6060/server-list/?machineId="
     private const val KEY_MACHINE_ID = "machine_id"
     internal const val USER_AGENT =
@@ -66,9 +67,14 @@ object NewsFeed {
         val body = if (cached != null && age in 0 until CACHE_TTL_MS) {
             cached
         } else {
-            val fetched = runCatching { request(machineId(prefs)) }.getOrElse {
+            val raw = runCatching { request(machineId(prefs)) }.getOrElse {
                 Log.w(TAG, "news fetch failed", it); null
-            }?.takeIf { isFeed(it) }
+            }
+            // The service answers 200 with `500` when it refuses a request.
+            if (raw != null && !isFeed(raw)) {
+                Log.w(TAG, "not a feed: ${raw.length} chars, starts \"${raw.take(40).filter { !it.isISOControl() }}\"")
+            }
+            val fetched = raw?.takeIf { isFeed(it) }
             if (fetched != null) {
                 prefs.edit()
                     .putString(KEY_CACHE, fetched)
@@ -96,14 +102,37 @@ object NewsFeed {
     internal fun isMachineId(id: String): Boolean =
         runCatching { UUID.fromString(id).let { it.version() == 3 && it.toString() == id.lowercase() } }.getOrDefault(false)
 
+    /** The service answers the feed with `500` until the caller's address has asked for its status, as KnightLauncher does at start. */
+    private fun greet() {
+        runCatching {
+            val conn = (URL(STATUS_URL).openConnection() as HttpURLConnection).apply {
+                setRequestProperty("User-Agent", USER_AGENT)
+                connectTimeout = 10_000
+                readTimeout = 10_000
+            }
+            try {
+                conn.responseCode
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
     private fun request(machineId: String): String? {
+        greet()
         val conn = (URL(URL_BASE + machineId).openConnection() as HttpURLConnection).apply {
             setRequestProperty("User-Agent", USER_AGENT)
             connectTimeout = 10_000
             readTimeout = 10_000
         }
         return try {
-            if (conn.responseCode != 200) null else conn.inputStream.use { it.readCapped(MAX_FEED_BYTES) }
+            val code = conn.responseCode
+            if (code != 200) {
+                Log.w(TAG, "feed answered HTTP $code")
+                null
+            } else {
+                conn.inputStream.use { it.readCapped(MAX_FEED_BYTES) }
+            }
         } finally {
             conn.disconnect()
         }

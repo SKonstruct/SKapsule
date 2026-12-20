@@ -3,6 +3,13 @@
 Notable changes per release. Versions are the git tags the APKs are built from
 (`vX.Y.Z` → `skapsule-vX.Y.Z.apk`).
 
+
+## 3.1.2
+
+### Fixed
+
+- **Live events no longer vanish for some players**: the events service only answers a phone or computer that has asked for its status first (as Knight Launcher does at start), so the app now does that before loading the events.
+
 ## 3.1.1
 
 ### Fixed
