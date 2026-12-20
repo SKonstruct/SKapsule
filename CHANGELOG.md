@@ -3,6 +3,13 @@
 Notable changes per release. Versions are the git tags the APKs are built from
 (`vX.Y.Z` → `skapsule-vX.Y.Z.apk`).
 
+## 3.1.1
+
+### Fixed
+
+- **Live events: the events service answered 500 to our request; it now sends a User-Agent and a per-install id the service accepts.**
+- **A bad answer from the news service no longer wipes the news card**: only a real feed replaces the saved one.
+
 ## 3.1.0
 
 ### Added

@@ -83,4 +83,22 @@ class NewsFeedTest {
         assertFalse(NewsFeed.isStale(lastModifiedMs = 0, nowMs = 30 * day))
         assertTrue(NewsFeed.isStale(lastModifiedMs = 0, nowMs = 30 * day + 1))
     }
+
+    @Test
+    fun machineIdsAreVersion3UuidsAndUserAgentIsKnightLaunchers() {
+        val random = java.util.UUID.nameUUIDFromBytes(ByteArray(16) { it.toByte() }).toString()
+        assertTrue(NewsFeed.isMachineId(random))
+        assertFalse(NewsFeed.isMachineId("skapsule-android"))
+        assertFalse(NewsFeed.isMachineId(java.util.UUID.randomUUID().toString()))
+        assertTrue(NewsFeed.URL_BASE.endsWith("/server-list/?machineId="))
+        assertTrue(NewsFeed.USER_AGENT.startsWith("Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.11"))
+    }
+
+    @Test
+    fun errorBodiesAreNotAFeed() {
+        assertFalse(NewsFeed.isFeed("500"))
+        assertFalse(NewsFeed.isFeed("<html>captive portal</html>"))
+        assertFalse(NewsFeed.isFeed("""{"error":"x"}"""))
+        assertTrue(NewsFeed.isFeed(payload))
+    }
 }

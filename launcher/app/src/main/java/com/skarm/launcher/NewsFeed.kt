@@ -1,6 +1,7 @@
 package com.skarm.launcher
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
@@ -10,6 +11,8 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.SecureRandom
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -21,10 +24,12 @@ object NewsFeed {
 
     private const val TAG = "NewsFeed"
 
-    // machineId is constant, not a device id: Flamingo binds beta codes to it, which we never redeem, so identifying the
-    // install would only be a tracking vector.
-    private const val URL_STRING =
-        "http://flamingo.knightlauncher.com:6060/server-list/?machineId=skapsule-android"
+    // The service answers 500 unless the User-Agent is KnightLauncher's and the id is a name-based (v3) UUID. Like
+    // KnightLauncher's, the id is made once per install; it is random, not derived from the device or the player.
+    internal const val URL_BASE = "http://flamingo.knightlauncher.com:6060/server-list/?machineId="
+    private const val KEY_MACHINE_ID = "machine_id"
+    internal const val USER_AGENT =
+        "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.11 (KHTML, like Gecko) Chrome/23.0.1271.95 Safari/537.11"
 
     private const val PREFS_NAME = "launcher_prefs"
     private const val KEY_CACHE = "news_cache_json"
@@ -55,15 +60,15 @@ object NewsFeed {
 
     suspend fun fetch(context: Context): List<Event> = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val cached = prefs.getString(KEY_CACHE, null)
+        val cached = prefs.getString(KEY_CACHE, null)?.takeIf { isFeed(it) }
         val age = System.currentTimeMillis() - prefs.getLong(KEY_CACHE_TIME, 0L)
 
         val body = if (cached != null && age in 0 until CACHE_TTL_MS) {
             cached
         } else {
-            val fetched = runCatching { request() }.getOrElse {
+            val fetched = runCatching { request(machineId(prefs)) }.getOrElse {
                 Log.w(TAG, "news fetch failed", it); null
-            }
+            }?.takeIf { isFeed(it) }
             if (fetched != null) {
                 prefs.edit()
                     .putString(KEY_CACHE, fetched)
@@ -77,9 +82,23 @@ object NewsFeed {
         runCatching { parse(body) }.getOrElse { Log.w(TAG, "malformed news payload", it); emptyList() }
     }
 
-    private fun request(): String? {
-        val conn = (URL(URL_STRING).openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "SKapsule-Android")
+    /** The service can answer 200 with an error body (`500`); parse first so it never replaces a good cache. */
+    internal fun isFeed(payload: String): Boolean =
+        runCatching { JSONObject(stripTrailingCommas(payload)).has("serverlist") }.getOrDefault(false)
+
+    internal fun machineId(prefs: SharedPreferences): String {
+        prefs.getString(KEY_MACHINE_ID, null)?.takeIf { isMachineId(it) }?.let { return it }
+        val id = UUID.nameUUIDFromBytes(ByteArray(16).also { SecureRandom().nextBytes(it) }).toString()
+        prefs.edit().putString(KEY_MACHINE_ID, id).apply()
+        return id
+    }
+
+    internal fun isMachineId(id: String): Boolean =
+        runCatching { UUID.fromString(id).let { it.version() == 3 && it.toString() == id.lowercase() } }.getOrDefault(false)
+
+    private fun request(machineId: String): String? {
+        val conn = (URL(URL_BASE + machineId).openConnection() as HttpURLConnection).apply {
+            setRequestProperty("User-Agent", USER_AGENT)
             connectTimeout = 10_000
             readTimeout = 10_000
         }
@@ -208,7 +227,7 @@ object NewsFeed {
 
     private fun download(url: String, dest: File) {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            setRequestProperty("User-Agent", "SKapsule-Android")
+            setRequestProperty("User-Agent", USER_AGENT)
             connectTimeout = 10_000
             readTimeout = 15_000
             instanceFollowRedirects = true
