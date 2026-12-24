@@ -177,7 +177,7 @@ list the user-visible effect, and call out anything reviewers should double-chec
 The FPS counter, sharpening, Sharp HUD and the shader effects (`skgfx_set_fx`: the scene target keeps its depth as a
 texture, the world projection is read from gl4es' matrix, the chain is GLSL ES 1.00; off without ES 3 or the depth-texture
 extensions; see the Shader effects bullet below). Ported from KnightLauncherPlus's `skgfx`; **`skgfx.c` and
-`skgfx.h` come from the `external/skgfx` submodule (`mobile/`, single source: SKonstruct/skgfx, MIT), shared
+`skgfx.h` come from the `external/skgfx` submodule (`mobile/`, single source: SKonstruct/skgfx, MPL-2.0), shared
 with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer here. CMake reads them from there.
 
 - **Redirect:** gl4es maps the game's framebuffer 0 to `glstate->fbo.mainfbo_fbo`. The gl4es fork

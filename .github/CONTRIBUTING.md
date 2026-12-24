@@ -10,4 +10,5 @@ Bug reports and pull requests are welcome.
 - **Building:** see the build section of the [README](../README.md).
   [CLAUDE.md](../CLAUDE.md) has the conventions and the things that need a discussion first
   (signing, workflows, submodule pointers).
-- **Licence:** contributions are released under the [MIT License](../LICENSE).
+- **Licence:** contributions are released under the [PolyForm Noncommercial License 1.0.0](../LICENSE), and you allow the
+  maintainers to also use your contribution in SKapsule-iOS under GPL-3.0.

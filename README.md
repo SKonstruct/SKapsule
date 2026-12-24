@@ -7,7 +7,7 @@
 An unofficial Android (arm64) port of **Spiral Knights**.
 
 [![Tests](https://github.com/SKonstruct/SKapsule/actions/workflows/test.yml/badge.svg)](https://github.com/SKonstruct/SKapsule/actions/workflows/test.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](#license)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](#license)
 ![Android 8.0+ · arm64](https://img.shields.io/badge/Android-8.0%2B%20%C2%B7%20arm64-lightgrey.svg)
 
 SKapsule runs the _real_ Spiral Knights desktop client on your phone or tablet. It
@@ -15,6 +15,10 @@ ships a custom JRE and a set of native libraries, then boots the game's own Java
 on-device — the game code and assets are downloaded and patched from the official
 servers at runtime (via getdown), exactly like the desktop client. Nothing about the
 game itself is bundled in this repository.
+
+<p align="center">
+  <img src="https://skonstruct.github.io/assets/img/cap-android-home-land.webp" alt="The SKapsule launcher on Android in landscape: server picker, Web and Steam, Launch and the news card" width="720">
+</p>
 
 ## Highlights
 
@@ -187,7 +191,7 @@ client expects on a platform Android lacks:
 | **LWJGL 3.4.3**  | windowing / GL / input bindings (Android-native build)    | [`lwjgl3`](https://github.com/SKonstruct/lwjgl3) submodule                 |
 | **caciocavallo** | headless AWT bridge (the game uses AWT/Swing for some UI) | [`caciocavallo17`](https://github.com/SKonstruct/caciocavallo17) submodule |
 | **frenchpress**  | Steam sign-in (QR code / Steam app / username and password) | [`frenchpress`](https://github.com/SKonstruct/frenchpress) submodule       |
-| **skgfx**        | FPS counter, sharpening, Sharp HUD (shared with iOS)      | [`skgfx`](https://github.com/SKonstruct/skgfx) submodule (MIT)             |
+| **skgfx**        | FPS counter, sharpening, Sharp HUD (shared with iOS)      | [`skgfx`](https://github.com/SKonstruct/skgfx) submodule (MPL-2.0)         |
 | **getdown**      | downloads, verifies, and patches the game                 | bundled `getdown-pro.jar`                                                  |
 
 A small `bootstrap` Java module (`SkBootstrap`, `HeadlessGetdown`) and the launcher's
@@ -242,8 +246,8 @@ booting the game first. It opens landscape because the layout is stored relative
 landscape play area, so what you arrange is what you get.
 
 **Layouts…** in the editor panel keeps named presets, and exports or imports a layout as a `.json` file
-(also usable on SKapsule for iOS). Only the arrangement is shared: position, size and visibility of each control,
-plus opacity; **Resolution** and **Show Controls** stay yours. Importing never overwrites a
+(also usable on SKapsule for iOS). Only the arrangement is shared: position, size, visibility and stick options of each
+control, plus opacity; **Resolution** and **Show Controls** stay yours. Importing never overwrites a
 preset: it is saved under a new name, and applying it asks first.
 
 If the game is still running in the background it keeps its own copy of the layout and will
@@ -253,6 +257,11 @@ In game, a row of buttons sits top-left: **ESC, Settings, Show Controls, Keyboar
 level (outside one, only ESC and the joysticks do). The eye turns **Show Controls** on and off; ESC and the keyboard
 button stay either way, so a menu can always be left. All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the left stick
 never turns the player; only the right stick (or a tap on the screen) does.
+
+Each stick's dialog has **Floating**: on, the stick appears under your thumb inside its pad (the left stick's default);
+off, it is a fixed circle (the right stick's default). The right stick also has **Attack when held**: off, it only aims,
+and the **Attack** button attacks. In a level, holding the right stick to charge gives haptic pulses (unless haptics are
+off in the launcher's sidebar). **Map** (top right) opens the game's map.
 
 ## News card
 
@@ -318,15 +327,18 @@ shoulders this port stands on:
 
 ## License
 
-The original code in this repository (the launcher, bootstrap, and build scripts) is
-licensed under the **MIT License**.
+The original code in this repository (the launcher and build scripts) is licensed under the
+[PolyForm Noncommercial License 1.0.0](LICENSE): you may use, change and share it for noncommercial purposes.
+Commercial use needs written permission. This is source-available, not open source. Code and releases published
+before this change stay available under the MIT License. The SKapsule and SKonstruct names and logo are not covered
+by this licence: all rights reserved.
 
-Bundled and submoduled third-party components retain their own licenses, including
-MIT (gl4es, skgfx), BSD (LWJGL, getdown, clyde), LGPL-2.x (OpenAL Soft, dynamically linked as
-a separate `.so`), and GPL-2.0 with the Classpath Exception (caciocavallo). The LGPL's
-dynamic-linking allowance and caciocavallo's Classpath Exception are what permit the
-launcher's own code to be MIT-licensed while distributing those components alongside
-it; each component's own `LICENSE`/`COPYING` file holds the authoritative terms.
+The bootstrap, frenchpress and skgfx submodules are under MPL-2.0. Other bundled and submoduled third-party
+components retain their own licenses, including MIT (gl4es), BSD (LWJGL, getdown, clyde), OFL-1.1 (the Unbounded title font), LGPL-2.x (OpenAL Soft,
+dynamically linked as a separate `.so`), and GPL-2.0 with the Classpath Exception (caciocavallo). The LGPL's
+dynamic-linking allowance and caciocavallo's Classpath Exception are what permit the launcher's own code to carry its
+own licence while distributing those components alongside it. Nothing here limits the rights those licences grant;
+each component's own `LICENSE`/`COPYING` file holds the authoritative terms.
 
 Spiral Knights and all related game assets are the property of their respective
 owners and are **not** covered by this license.
