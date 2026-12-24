@@ -150,7 +150,7 @@ dependencies {
     // Not sentry-android: it pulls sentry-android-ndk, whose signal handlers would fight the bundled HotSpot in this process.
     implementation("io.sentry:sentry-android-core:8.69.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
 }
 
 val stageBootstrapJar by tasks.registering(Copy::class) {
