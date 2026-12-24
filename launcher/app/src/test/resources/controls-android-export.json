@@ -115,7 +115,7 @@
       "xPercent": 0.7250000238418579,
       "yPercent": 0.8999999761581421,
       "scale": 1.0,
-      "visible": true
+      "visible": false
     },
     {
       "id": "btn_future",

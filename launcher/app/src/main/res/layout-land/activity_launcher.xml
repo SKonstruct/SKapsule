@@ -123,14 +123,30 @@
             android:orientation="vertical"
             android:gravity="center_horizontal">
 
-            <TextView
-                android:id="@+id/title"
+            <!-- Never mirrored: the title comes out from behind the logo, left to right. -->
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/app_name"
-                android:textColor="#FFFFFF"
-                android:fontFamily="@font/unbounded_medium"
-                android:textSize="25sp" />
+                android:layoutDirection="ltr"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.skarm.launcher.BrandLogoView
+                    android:id="@+id/title_logo"
+                    android:layout_width="24.5dp"
+                    android:layout_height="34dp"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="10dp"
+                    android:text="@string/app_name"
+                    android:textColor="#FFFFFF"
+                    android:fontFamily="@font/unbounded_medium"
+                    android:textSize="25sp" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/subtitle"
@@ -684,6 +700,18 @@
                 android:textColor="#AAAAAA"
                 android:textSize="12sp"
                 tools:text="2901 MB free of 7681 MB" />
+            <TextView
+                android:id="@+id/battery_saver_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="4dp"
+                android:text="@string/battery_saver_note"
+                android:textColor="#A0A0A0"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -726,6 +754,23 @@
                     android:layout_height="wrap_content" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/text_event_music"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                tools:text="Event music: 50%" />
+
+            <SeekBar
+                android:id="@+id/seek_event_music"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="100"
+                android:minHeight="40dp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -737,7 +782,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/gfx_haptics"
+                    android:text="@string/gfx_haptics_global"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp" />
 

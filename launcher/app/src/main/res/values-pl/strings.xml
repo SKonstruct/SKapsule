@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Odblokuj niższe rozdzielczości</string>
     <string name="gfx_shader_effects">Efekty shaderów (eksperyment)</string>
     <string name="pref_event_effects">Efekty wydarzeń</string>
+    <string name="battery_saver_note">Efekty shaderów, efekty wydarzeń i wibracje dotykowe są wyłączone, gdy działa oszczędzanie baterii</string>
+    <string name="event_music_volume">Muzyka wydarzeń: %1$d%%</string>
     <string name="game_stopped_title">Gra została zatrzymana</string>
     <string name="game_stopped_message">Wystąpił błąd i gra nie może być kontynuowana. Udostępnij dziennik, aby go naprawić, a następnie wyjdź i uruchom ponownie.</string>
     <string name="boot_keep_waiting">Czekaj dalej</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">Mody zastosowane z ostrzeżeniami</string>
     <string name="gfx_show_cursor">Pokaż kursor myszy</string>
     <string name="gfx_haptics">Wibracje dotykowe</string>
+    <string name="gfx_haptics_global">Globalne wibracje dotykowe</string>
     <string name="sidebar_websites">Narzędzia sieciowe</string>
     <string name="web_hint_ah">Ceny w Domu Aukcyjnym: szukaj według przedmiotu, UV i ceny oraz ustawiaj powiadomienia.</string>
     <string name="web_hint_kozmas">Znajdź przedmioty, odkryj kupców z towarem i zbuduj swój następny kostium.</string>

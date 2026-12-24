@@ -111,7 +111,7 @@
       "scale" : 1,
       "id" : "btn_item4",
       "yPercent" : 0.89999997615814209,
-      "visible" : true,
+      "visible" : false,
       "xPercent" : 0.72500002384185791
     }
   ],

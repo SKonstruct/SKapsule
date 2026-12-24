@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Unlock lower resolutions</string>
     <string name="gfx_shader_effects">Shader effects (experimental)</string>
     <string name="pref_event_effects">Event effects</string>
+    <string name="battery_saver_note">Shader effects, event effects and haptics are off while Battery Saver is on</string>
+    <string name="event_music_volume">Event music: %1$d%%</string>
     <string name="game_stopped_title">The game stopped</string>
     <string name="game_stopped_message">It hit an error and can\'t continue. Share the log so it can be fixed, then exit and start it again.</string>
     <string name="boot_keep_waiting">Keep waiting</string>
@@ -223,6 +225,7 @@
     <string name="mod_applied_warnings">Mods applied with warnings</string>
     <string name="gfx_show_cursor">Show mouse cursor</string>
     <string name="gfx_haptics">Haptic feedback</string>
+    <string name="gfx_haptics_global">Global haptic feedback</string>
     <string name="sidebar_websites">Web Tools</string>
     <string name="web_hint_ah">Auction House prices: search by item, UVs and price, and set alerts.</string>
     <string name="web_hint_kozmas">Find items, discover merchants with stock, and build your next costume.</string>

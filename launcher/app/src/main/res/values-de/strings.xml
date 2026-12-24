@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Niedrigere Auflösungen freischalten</string>
     <string name="gfx_shader_effects">Shader-Effekte (experimentell)</string>
     <string name="pref_event_effects">Event-Effekte</string>
+    <string name="battery_saver_note">Shader-Effekte, Event-Effekte und Haptik sind aus, solange der Energiesparmodus an ist</string>
+    <string name="event_music_volume">Event-Musik: %1$d%%</string>
     <string name="game_stopped_title">Das Spiel wurde beendet</string>
     <string name="game_stopped_message">Ein Fehler ist aufgetreten und das Spiel kann nicht fortgesetzt werden. Teile das Protokoll, damit es behoben werden kann, und starte es neu.</string>
     <string name="boot_keep_waiting">Weiter warten</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">Mods mit Warnungen angewendet</string>
     <string name="gfx_show_cursor">Mauszeiger anzeigen</string>
     <string name="gfx_haptics">Haptisches Feedback</string>
+    <string name="gfx_haptics_global">Globales haptisches Feedback</string>
     <string name="sidebar_websites">Web-Tools</string>
     <string name="web_hint_ah">Auktionshaus-Preise: nach Gegenstand, UVs und Preis suchen und Benachrichtigungen einrichten.</string>
     <string name="web_hint_kozmas">Gegenstände finden, Händler mit Vorrat entdecken und das nächste Kostüm zusammenstellen.</string>

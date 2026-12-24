@@ -3,7 +3,10 @@ package com.skarm.launcher
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.hardware.input.InputManager
@@ -12,6 +15,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.system.Os
@@ -35,12 +39,14 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnLayout
 import com.skarm.launcher.databinding.ActivityGameBinding
+import com.skarm.launcher.touch.Haptics
 import com.skarm.launcher.touch.TouchControlManager
 import java.io.File
 import java.io.IOException
@@ -135,6 +141,9 @@ open class GameActivity :
     private var sharpenPercent = 0
     private var sharpHud = false
     private var shaderEffects = false
+    private val batterySaver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = applyBatterySaver()
+    }
     private var offscreenPath = false
 
     // FPS counter: the swap hook counts frames, this reads the count twice a second.
@@ -221,7 +230,15 @@ open class GameActivity :
 
         binding = ActivityGameBinding.inflate(layoutInflater)
         EventTheme.Kind.entries.firstOrNull { it.name == intent.getStringExtra(LauncherActivity.EXTRA_EVENT_THEME) }
-            ?.let { binding.bootBg.setImageResource(it.boot) }
+            ?.let {
+                binding.bootBg.setImageResource(it.boot)
+                if (!NativeBridge.renderReady) {
+                    EventMusic.join(
+                        this, it, intent.getLongExtra(LauncherActivity.EXTRA_EVENT_MUSIC_START, 0),
+                        intent.getIntExtra(LauncherActivity.EXTRA_EVENT_MUSIC_VOLUME, 0),
+                    )
+                }
+            }
         setContentView(binding.root)
         binding.bootLogo.playIntro { binding.bootLogo.startLoop() }
 
@@ -267,11 +284,11 @@ open class GameActivity :
         }
         sharpenPercent = GfxSettings.sharpenPercent(this)
         sharpHud = GfxSettings.sharpHud(this)
-        shaderEffects = GfxSettings.shaderEffects(this)
+        shaderEffects = GfxSettings.shaderEffects(this) && !GfxSettings.batterySaver(this)
         binding.touchOverlay.gfxChangeListener = {
             sharpenPercent = GfxSettings.sharpenPercent(this)
             sharpHud = GfxSettings.sharpHud(this)
-            shaderEffects = GfxSettings.shaderEffects(this)
+            shaderEffects = GfxSettings.shaderEffects(this) && !GfxSettings.batterySaver(this)
             applyRenderScale()
         }
         binding.touchOverlay.fpsChangeListener = { show -> setFpsVisible(show) }
@@ -1101,6 +1118,7 @@ open class GameActivity :
                 return@runOnUiThread
             }
             bootFailed = true
+            EventMusic.stop()
             bootHandler.removeCallbacks(bootWatchdog)
             Log.e(TAG, "Boot failed: $reported")
             val lastStatus = binding.bootStatus.text
@@ -1147,11 +1165,28 @@ open class GameActivity :
 
     override fun onStop() {
         super.onStop()
+        unregisterReceiver(batterySaver)
+        EventMusic.leave()
         bootHandler.removeCallbacks(memoryLogger)
+    }
+
+    /** Battery Saver can come on in the middle of a game. */
+    private fun applyBatterySaver() {
+        val saving = GfxSettings.batterySaver(this)
+        Haptics.enabled = GfxSettings.haptics(this) && !saving
+        val effects = GfxSettings.shaderEffects(this) && !saving
+        if (effects == shaderEffects) return
+        shaderEffects = effects
+        if (!portraitPhase) applyRenderScale()
     }
 
     override fun onStart() {
         super.onStart()
+        ContextCompat.registerReceiver(
+            this, batterySaver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        applyBatterySaver()
+        EventMusic.comeBack()
         if (jvmKicked) {
             kickBootWatchdog()
             bootHandler.removeCallbacks(memoryLogger)
@@ -1213,6 +1248,7 @@ open class GameActivity :
             endPortraitPhase()
             if (dismissing || binding.bootOverlay.visibility != View.VISIBLE) return@runOnUiThread
             dismissing = true
+            EventMusic.stop()
             bootHandler.removeCallbacks(bootWatchdog)
             // A slow boot that the watchdog gave up on can still finish; the game is up, so the
             // dialog has nothing left to say.

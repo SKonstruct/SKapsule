@@ -75,6 +75,7 @@ class TouchControlOverlay @JvmOverloads constructor(
     private var cachedAutoRotateSwitch: Switch? = null
     private var cachedFloatingSwitch: Switch? = null
     private var cachedAttackSwitch: Switch? = null
+    private var cachedHapticsSwitch: Switch? = null
     private var cachedScaleLabel: TextView? = null
     private var cachedScaleSlider: SeekBar? = null
 
@@ -168,7 +169,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                 },
             )
             // Graphics (cpp/skgfx.c). Stored apart from the touch layout, so Reset Layout leaves them alone.
-            Haptics.enabled = GfxSettings.haptics(context)
+            Haptics.enabled = GfxSettings.haptics(context) && !GfxSettings.batterySaver(context)
             addView(
                 switchRow(context.getString(R.string.gfx_show_cursor), "cursorSwitch", GfxSettings.showCursor(context)) { on ->
                     GfxSettings.setShowCursor(context, on)
@@ -326,6 +327,13 @@ class TouchControlOverlay @JvmOverloads constructor(
                 visibility = View.GONE
                 setOnCheckedChangeListener { _, isChecked ->
                     selectedView?.node?.takeIf { it.type == ControlType.JOYSTICK_RIGHT }?.aimOnly = !isChecked
+                }
+            }.also { addView(it) }
+            cachedHapticsSwitch = Switch(context).apply {
+                text = context.getString(R.string.gfx_haptics)
+                setTextColor(Color.WHITE)
+                setOnCheckedChangeListener { _, isChecked ->
+                    selectedView?.node?.haptics = isChecked
                 }
             }.also { addView(it) }
             val scaleLabel = whiteText("Scale").also { cachedScaleLabel = it }
@@ -787,6 +795,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         val previousRenderScale = layoutData.renderScale
         // Whether the combat buttons show follows the game, not the layout: a reset, preset or import does not flip it.
         data.actionBarVisible = layoutData.actionBarVisible
+        TouchControlManager.keepHaptics(from = layoutData, to = data)
         layoutData = data
         selectView(null)
         buildControls()
@@ -1087,6 +1096,7 @@ class TouchControlOverlay @JvmOverloads constructor(
                 visibility = if (node.type == ControlType.JOYSTICK_RIGHT) View.VISIBLE else View.GONE
                 isChecked = !node.aimOnly
             }
+            cachedHapticsSwitch?.isChecked = node.haptics
             scaleSlider.progress = ((node.scale - 0.5f) * 100).roundToInt()
             cachedScaleLabel?.text = scaleText(node.scale)
             nodePanel.visibility = View.VISIBLE

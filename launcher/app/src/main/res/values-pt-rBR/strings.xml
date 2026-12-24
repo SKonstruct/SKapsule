@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Liberar resoluções mais baixas</string>
     <string name="gfx_shader_effects">Efeitos de shader (experimental)</string>
     <string name="pref_event_effects">Efeitos de eventos</string>
+    <string name="battery_saver_note">Efeitos de shader, efeitos de eventos e resposta tátil ficam desativados enquanto a economia de bateria está ativada</string>
+    <string name="event_music_volume">Música de eventos: %1$d%%</string>
     <string name="game_stopped_title">O jogo parou</string>
     <string name="game_stopped_message">Ocorreu um erro e não é possível continuar. Compartilhe o log para correção, depois saia e abra novamente.</string>
     <string name="boot_keep_waiting">Continuar aguardando</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">Mods aplicados com avisos</string>
     <string name="gfx_show_cursor">Mostrar cursor do mouse</string>
     <string name="gfx_haptics">Resposta tátil</string>
+    <string name="gfx_haptics_global">Resposta tátil global</string>
     <string name="sidebar_websites">Ferramentas web</string>
     <string name="web_hint_ah">Preços da Casa de Leilões: busque por item, UV e preço e configure alertas.</string>
     <string name="web_hint_kozmas">Encontre itens, descubra mercadores com estoque e monte sua próxima fantasia.</string>

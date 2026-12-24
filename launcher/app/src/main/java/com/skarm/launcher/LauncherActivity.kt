@@ -24,6 +24,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.SeekBar
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -66,8 +67,8 @@ class LauncherActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { it.remove() }
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        if (savedInstanceState == null && LauncherSplash.shouldPlay(this)) {
-            splash = LauncherSplash(this, binding.root.getChildAt(0) as ViewGroup).also { it.start() }
+        if (savedInstanceState == null && LauncherSplash.shouldPlay()) {
+            splash = LauncherSplash(this, binding.root, binding.titleLogo, binding.title).also { it.start() }
         }
 
         val ver = try {
@@ -221,7 +222,7 @@ class LauncherActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private val effects: EventEffects = EventEffects(this) { glass ->
+    private val effects: EventEffects = EventEffects(this, onPowerSave = ::refreshGraphicsSettings) { glass ->
         effects.glass(binding.serverSelector, 24f, R.drawable.bg_server_selector)
         // Inset to the buttons' own outline, which already draws the edge.
         effects.glass(binding.modeToggleGroup, 20f, 0, insetDp = 4f, outline = false)
@@ -816,6 +817,8 @@ class LauncherActivity : AppCompatActivity() {
             Intent(this, if (signInFirst) GameSignInActivity::class.java else GameActivity::class.java).apply {
                 putExtra(EXTRA_LOGIN_MODE, mode.name)
                 putExtra(EXTRA_EVENT_THEME, EventTheme.active(this@LauncherActivity)?.name)
+                putExtra(EXTRA_EVENT_MUSIC_START, EventMusic.startedAt())
+                putExtra(EXTRA_EVENT_MUSIC_VOLUME, EventMusic.volume(this@LauncherActivity))
                 // Passed explicitly: GameActivity runs in :game, and that process can
                 // outlive a launch with a stale SharedPreferences cache of this value.
                 putExtra(EXTRA_MAX_HEAP_MB, RamSettings.get(this@LauncherActivity))
@@ -983,7 +986,7 @@ class LauncherActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val events = NewsFeed.fetch(this@LauncherActivity)
             EventTheme.update(this@LauncherActivity, events)
-            effects.resume()
+            effects.refresh()
             if (events.isEmpty()) {
                 splash?.markReady()
                 return@launch
@@ -1347,6 +1350,8 @@ class LauncherActivity : AppCompatActivity() {
         private const val TAG = "LauncherActivity"
         const val EXTRA_LOGIN_MODE = "com.skarm.launcher.LOGIN_MODE"
         const val EXTRA_EVENT_THEME = "com.skarm.launcher.EVENT_THEME"
+        const val EXTRA_EVENT_MUSIC_START = "com.skarm.launcher.EVENT_MUSIC_START"
+        const val EXTRA_EVENT_MUSIC_VOLUME = "com.skarm.launcher.EVENT_MUSIC_VOLUME"
         private const val PLAYER_ESTIMATE_MULT = 1.4f
         private const val PLAYER_SERVICE_URL = "http://flamingo.knightlauncher.com:6060/player-count/history/?tz=UTC"
         private const val APPID_LIVE = 99900
@@ -1384,20 +1389,44 @@ class LauncherActivity : AppCompatActivity() {
         binding.switchEventEffects.setOnCheckedChangeListener { _, on ->
             if (gfxUiUpdating) return@setOnCheckedChangeListener
             EventTheme.setEnabled(this, on)
-            effects.resume()
+            effects.refresh()
+            refreshGraphicsSettings()
         }
         binding.switchHaptics.setOnCheckedChangeListener { _, on ->
             if (!gfxUiUpdating) GfxSettings.setHaptics(this, on)
         }
+        binding.seekEventMusic.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                binding.textEventMusic.text = getString(R.string.event_music_volume, progress)
+                if (!fromUser) return
+                EventMusic.setVolume(this@LauncherActivity, progress)
+                // From silence there is nothing to turn up: start it.
+                if (progress > 0) effects.refresh()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+        })
         refreshGraphicsSettings()
     }
 
     /** The editor's Settings page changes the same settings, so they are read again whenever the launcher returns. */
     private fun refreshGraphicsSettings() {
         gfxUiUpdating = true
-        binding.switchShaderEffects.isChecked = GfxSettings.shaderEffects(this)
-        binding.switchEventEffects.isChecked = EventTheme.enabled(this)
-        binding.switchHaptics.isChecked = GfxSettings.haptics(this)
+        val saving = GfxSettings.batterySaver(this)
+        for ((switch, on) in listOf(
+            binding.switchShaderEffects to GfxSettings.shaderEffects(this),
+            binding.switchEventEffects to EventTheme.enabled(this),
+            binding.switchHaptics to GfxSettings.haptics(this),
+        )) {
+            switch.isEnabled = !saving
+            switch.isChecked = on && !saving
+        }
+        binding.batterySaverNote.visibility = if (saving) View.VISIBLE else View.GONE
+        binding.seekEventMusic.isEnabled = binding.switchEventEffects.isChecked
+        binding.textEventMusic.alpha = if (binding.seekEventMusic.isEnabled) 1f else 0.4f
+        binding.seekEventMusic.progress = EventMusic.volume(this)
+        binding.textEventMusic.text = getString(R.string.event_music_volume, binding.seekEventMusic.progress)
         gfxUiUpdating = false
     }
 }

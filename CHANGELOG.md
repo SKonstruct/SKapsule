@@ -10,6 +10,8 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **Map button**: opens and closes the game's map, top right. Like the other combat buttons it shows in a level.
 - **Floating or fixed sticks**: in the controls editor, tap a stick and switch **Floating** on or off.
 - **Right stick can aim only**: tap it in the editor and turn **Attack when held** off; the stick then only turns your knight, and you attack with the Attack button.
+- **Event music**: while a game event runs, its music plays from the home screen until the game has loaded, fading in and out. Winterfest has the first one. **Event music** in the side menu sets the volume (0 turns it off), and it stays silent while another app plays music.
+- **Haptic feedback per control**: tap a control in the editor to switch it. The side menu's switch is now **Global haptic feedback** and turns off all of them.
 
 ### Changed
 
@@ -19,9 +21,13 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **Titles use the SKonstruct typeface**, as on the website.
 - **Charged attacks can be felt**: holding the right stick in a level pulses once it has been held a moment, and clicks when you let go.
 - **Your saved password is better hidden**: it no longer sits in the game's environment. Code mods still run inside the game, so only install ones you trust.
+- **A new opening**: the logo flies from the middle of the screen to its place beside the title, its pieces lock together, the title slides out from behind it and the rest follows.
+- **Battery Saver turns off shader effects, event effects and haptics**, also in the middle of a game. The side menu says so, and your own settings come back afterwards.
+- **The Strafe button is gone for now**: it did nothing in the game. Auto rotate player keeps working.
 
 ### Fixed
 
+- **"Auto rotate player" off works again**: the left stick moves your knight without turning them.
 - **"The game's files are damaged" right after installing or updating the app**: Launch could be tapped while the app was still unpacking. It now waits until that is done.
 - **A slow or missing connection no longer hangs the updater**: a downloaded game still starts, and a download that times out is tried once more.
 - **Steam sign-in shows a new code after a dropped connection** instead of giving up.

@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">解鎖更低解析度</string>
     <string name="gfx_shader_effects">著色器特效（實驗性）</string>
     <string name="pref_event_effects">活動特效</string>
+    <string name="battery_saver_note">省電模式開啟時，著色器特效、活動特效和觸覺回饋會關閉</string>
+    <string name="event_music_volume">活動音樂：%1$d%%</string>
     <string name="game_stopped_title">遊戲已停止</string>
     <string name="game_stopped_message">發生錯誤導致遊戲無法繼續。請分享記錄以便排查修復，然後結束並重新啟動。</string>
     <string name="boot_keep_waiting">繼續等待</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">套用模組時出現警告</string>
     <string name="gfx_show_cursor">顯示滑鼠游標</string>
     <string name="gfx_haptics">觸覺回饋</string>
+    <string name="gfx_haptics_global">全域觸覺回饋</string>
     <string name="sidebar_websites">網路工具</string>
     <string name="web_hint_ah">拍賣行價格：依物品、UV 和價格搜尋，並設定提醒。</string>
     <string name="web_hint_kozmas">尋找物品，發現有庫存的商人，搭配你的下一套服裝。</string>

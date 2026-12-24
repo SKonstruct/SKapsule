@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">低い解像度を解放</string>
     <string name="gfx_shader_effects">シェーダー効果 (実験的機能)</string>
     <string name="pref_event_effects">イベントエフェクト</string>
+    <string name="battery_saver_note">バッテリーセーバーがオンの間は、シェーダー効果、イベントエフェクト、触覚フィードバックがオフになります</string>
+    <string name="event_music_volume">イベント音楽: %1$d%%</string>
     <string name="game_stopped_title">ゲームが停止しました</string>
     <string name="game_stopped_message">エラーが発生したため続行できません。修正のためにログを共有し、ゲームを終了して再起動してください。</string>
     <string name="boot_keep_waiting">待機を続ける</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">警告付きでModを適用しました</string>
     <string name="gfx_show_cursor">マウスカーソルを表示</string>
     <string name="gfx_haptics">触覚フィードバック</string>
+    <string name="gfx_haptics_global">触覚フィードバック(全体)</string>
     <string name="sidebar_websites">ウェブツール</string>
     <string name="web_hint_ah">オークションハウスの価格：アイテム、UV、価格で検索し、通知を設定できます。</string>
     <string name="web_hint_kozmas">アイテムを探し、在庫のある商人を見つけて、次のコスチュームを組み立てましょう。</string>

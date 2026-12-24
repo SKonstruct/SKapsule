@@ -2,6 +2,7 @@ package com.skarm.launcher
 
 import android.content.Context
 import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
 import java.util.concurrent.TimeUnit
 
 /**
@@ -11,9 +12,9 @@ import java.util.concurrent.TimeUnit
  */
 object EventTheme {
 
-    /** [boot] is the game's own loading picture shown while the game starts; [snowCap] lays a white line of settled snow on each card's top edge. */
-    enum class Kind(val keyword: String, @DrawableRes val boot: Int, val snowCap: Boolean = false) {
-        WINTERFEST("winterfest", R.drawable.boot_bg_winterfest, snowCap = true),
+    /** [boot] is the game's own loading picture shown while the game starts; [music] its own track for the event; [snowCap] lays a white line of settled snow on each card's top edge. */
+    enum class Kind(val keyword: String, @DrawableRes val boot: Int, @RawRes val music: Int, val snowCap: Boolean = false) {
+        WINTERFEST("winterfest", R.drawable.boot_bg_winterfest, R.raw.event_music_winterfest, snowCap = true),
     }
 
     private const val PREFS_NAME = "launcher_prefs"

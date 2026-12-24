@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Разблокировать низкие разрешения</string>
     <string name="gfx_shader_effects">Шейдерные эффекты (эксперим.)</string>
     <string name="pref_event_effects">Эффекты событий</string>
+    <string name="battery_saver_note">Шейдерные эффекты, эффекты событий и тактильный отклик выключены, пока включен режим энергосбережения</string>
+    <string name="event_music_volume">Музыка событий: %1$d%%</string>
     <string name="game_stopped_title">Игра остановлена</string>
     <string name="game_stopped_message">Произошла ошибка, продолжение невозможно. Поделитесь журналом для устранения неполадок, затем выйдите и запустите снова.</string>
     <string name="boot_keep_waiting">Продолжать ожидание</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">Моды применены с предупреждениями</string>
     <string name="gfx_show_cursor">Показывать курсор мыши</string>
     <string name="gfx_haptics">Тактильный отклик</string>
+    <string name="gfx_haptics_global">Общий тактильный отклик</string>
     <string name="sidebar_websites">Веб-инструменты</string>
     <string name="web_hint_ah">Цены Аукционного дома: поиск по предмету, UV и цене, настройка уведомлений.</string>
     <string name="web_hint_kozmas">Ищите предметы, находите торговцев с товаром и собирайте свой следующий костюм.</string>

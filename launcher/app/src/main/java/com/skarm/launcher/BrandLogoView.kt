@@ -10,14 +10,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.util.AttributeSet
 import android.view.View
-import android.view.animation.AccelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import androidx.core.graphics.ColorUtils
 
 /**
  * The brand glyph (res/raw/brand_logo.svg, four pieces) drawn by hand: it assembles in, loops as a wave while something
- * loads, and lifts away. Same motion rules on both apps: 80 ms stagger, expo-out, 94% to 100%, one flash, no bounce or glow.
+ * loads, and locks together again when its host has carried it home. Same motion rules on both apps: 80 ms stagger, expo-out, 94% to 100%, one flash, no bounce or glow.
  */
 class BrandLogoView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
@@ -107,24 +106,29 @@ class BrandLogoView @JvmOverloads constructor(context: Context, attrs: Attribute
         })
     }
 
-    /** One flash, then the pieces lift away and fade from the top; [done] runs when the last is gone. */
-    fun playExit(done: (() -> Unit)? = null) {
+    /** While the host flies the glyph home: the pieces come apart, then fall onto each other from the bottom up and lock with one flash. */
+    fun playDock() {
+        val from = pieces.map { it.alpha }
         stop()
-        flash(delay = 0, done = null)
         pieces.forEachIndexed { i, p ->
-            run(ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = EXIT_MS
-                startDelay = FLASH_MS + i * STAGGER_MS
-                interpolator = AccelerateInterpolator(1f)
+            p.alpha = from[i]
+            val apart = 0.10f + 0.13f * i
+            val fallAt = DOCK_FLY_MS - 80f + i * DOCK_STAGGER_MS
+            val lands = fallAt + DOCK_FALL_MS
+            run(ValueAnimator.ofFloat(0f, lands).apply {
+                duration = lands.toLong()
+                interpolator = LinearInterpolator()
                 addUpdateListener {
-                    val t = it.animatedValue as Float
-                    p.alpha = 1f - t
-                    p.drop = -LIFT * t
+                    val ms = it.animatedValue as Float
+                    p.alpha = from[i] + (1 - from[i]) * minOf(1f, ms / 200f)
+                    val opening = 1 - minOf(1f, ms / 320f)
+                    val falling = maxOf(0f, (ms - fallAt) / DOCK_FALL_MS)
+                    p.drop = -apart * (1 - opening * opening) * (1 - falling * falling)
                     invalidate()
                 }
-                if (i == pieces.size - 1) addListener(onEnd { done?.invoke() })
             })
         }
+        flash(delay = DOCK_MS - FLASH_MS, done = null)
     }
 
     /** Ends every animation and shows the whole glyph. */
@@ -170,28 +174,31 @@ class BrandLogoView @JvmOverloads constructor(context: Context, attrs: Attribute
         override fun onAnimationEnd(animation: Animator) = block()
     }
 
-    private companion object {
-        const val BOX_W = 798f
-        const val BOX_H = 1105f
-        const val DEFAULT_WIDTH_DP = 90f
-        const val STAGGER_MS = 80L
-        const val ENTER_MS = 520L
-        const val FADE_MS = 300f
-        const val FLASH_MS = 160L
-        const val EXIT_MS = 300L
-        const val LOOP_MS = 1400f
-        const val DROP = 0.16f
-        const val LIFT = 0.12f
-        val OUTLINE = Color.parseColor("#963F6E")
-        val FILL = Color.parseColor("#AB4A81")
-        val FLASH = Color.parseColor("#FFDBF0")
-        val EXPO_OUT = PathInterpolator(0.16f, 1f, 0.3f, 1f)
+    companion object {
+        /** [playDock]: how long the flight should take, and all of it with the flash. */
+        const val DOCK_FLY_MS = 640L
+        const val DOCK_MS = 1130L
+        private const val DOCK_STAGGER_MS = 70f
+        private const val DOCK_FALL_MS = 200f
+        private const val BOX_W = 798f
+        private const val BOX_H = 1105f
+        private const val DEFAULT_WIDTH_DP = 90f
+        private const val STAGGER_MS = 80L
+        private const val ENTER_MS = 520L
+        private const val FADE_MS = 300f
+        private const val FLASH_MS = 160L
+        private const val LOOP_MS = 1400f
+        private const val DROP = 0.16f
+        private val OUTLINE = Color.parseColor("#963F6E")
+        private val FILL = Color.parseColor("#AB4A81")
+        private val FLASH = Color.parseColor("#FFDBF0")
+        private val EXPO_OUT = PathInterpolator(0.16f, 1f, 0.3f, 1f)
 
         private val outlineRe = Regex("""<path fill="(#[0-9A-Fa-f]{6})" d="([^"]+)"""")
         private val pointRe = Regex("""([ML])\s*(-?[\d.]+)[, ](-?[\d.]+)""")
 
         // Eight polygons: four outlines, then the four fills, in the same piece order.
-        fun parse(context: Context): List<Piece> {
+        private fun parse(context: Context): List<Piece> {
             val svg = context.resources.openRawResource(R.raw.brand_logo).bufferedReader().use { it.readText() }
             val paths = outlineRe.findAll(svg).map { m ->
                 Path().apply {

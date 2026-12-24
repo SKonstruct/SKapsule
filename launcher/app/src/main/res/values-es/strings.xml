@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Desbloquear resoluciones más bajas</string>
     <string name="gfx_shader_effects">Efectos de sombreado (experimental)</string>
     <string name="pref_event_effects">Efectos de eventos</string>
+    <string name="battery_saver_note">Los efectos de sombreado, los efectos de eventos y la respuesta háptica están desactivados mientras el ahorro de batería está activado</string>
+    <string name="event_music_volume">Música de eventos: %1$d%%</string>
     <string name="game_stopped_title">El juego se detuvo</string>
     <string name="game_stopped_message">Ocurrió un error y no se puede continuar. Comparte el registro para solucionarlo, luego sal y vuelve a iniciar.</string>
     <string name="boot_keep_waiting">Seguir esperando</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">Mods aplicados con avisos</string>
     <string name="gfx_show_cursor">Mostrar puntero del ratón</string>
     <string name="gfx_haptics">Respuesta háptica</string>
+    <string name="gfx_haptics_global">Respuesta háptica global</string>
     <string name="sidebar_websites">Herramientas web</string>
     <string name="web_hint_ah">Precios de la Casa de Subastas: busca por objeto, UV y precio, y configura alertas.</string>
     <string name="web_hint_kozmas">Encuentra objetos, descubre mercaderes con existencias y crea tu próximo disfraz.</string>

@@ -1,6 +1,7 @@
 package com.skarm.launcher
 
 import android.content.Context
+import android.os.PowerManager
 import java.io.File
 import java.util.Properties
 
@@ -35,6 +36,10 @@ object GfxSettings {
 
     fun setShowCursor(context: Context, show: Boolean) = write(context, KEY_CURSOR, show.toString())
 
+    /** Keeps the shader effects, the event effects and haptics off, whatever their switches say. */
+    fun batterySaver(context: Context): Boolean = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+
+    /** Every control at once; each also has its own switch ([com.skarm.launcher.touch.ControlNode.haptics]). */
     fun haptics(context: Context): Boolean = read(context).getProperty(KEY_HAPTICS)?.toBooleanStrictOrNull() ?: true
 
     fun setHaptics(context: Context, on: Boolean) = write(context, KEY_HAPTICS, on.toString())

@@ -94,11 +94,8 @@ internal object StrafeInput {
         send(now)
     }
 
-    // R3 and the keyboard binding (C) both mean Strafe in the game; sending both reaches it under any control scheme.
-    private fun send(down: Boolean) {
-        NativeBridge.onGamepadButton(TouchControlManager.GP_BTN_RIGHT_THUMB, down)
-        NativeBridge.onKeyEvent(KEY_STRAFE, if (down) 1 else 0, 0)
-    }
+    // The key only: a game update gave R3 to Use. PlaceHook binds the key in control schemes that leave Strafe without one.
+    private fun send(down: Boolean) = NativeBridge.onKeyEvent(KEY_STRAFE, if (down) 1 else 0, 0)
 
     fun setLatched(on: Boolean) {
         latched = on

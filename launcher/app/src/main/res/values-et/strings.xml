@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Ava madalamad eraldusvõimed</string>
     <string name="gfx_shader_effects">Varjundiefektid (eksperimentaalne)</string>
     <string name="pref_event_effects">Sündmusefektid</string>
+    <string name="battery_saver_note">Varjundiefektid, sündmusefektid ja haptiline tagasiside on väljas, kuni akusäästja on sees</string>
+    <string name="event_music_volume">Sündmuste muusika: %1$d%%</string>
     <string name="game_stopped_title">Mäng seiskus</string>
     <string name="game_stopped_message">Tekkis viga ja mäng ei saa jätkuda. Jaga logi vea parandamiseks, seejärel välju ja käivita uuesti.</string>
     <string name="boot_keep_waiting">Oota edasi</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">Modid rakendati hoiatustega</string>
     <string name="gfx_show_cursor">Kuva hiirekursor</string>
     <string name="gfx_haptics">Haptiline tagasiside</string>
+    <string name="gfx_haptics_global">Üldine haptiline tagasiside</string>
     <string name="sidebar_websites">Veebitööriistad</string>
     <string name="web_hint_ah">Oksjonimaja hinnad: otsi eseme, UV-de ja hinna järgi ning seadista teavitusi.</string>
     <string name="web_hint_kozmas">Leia esemeid, avasta kaupmehi, kellel on varu, ja koosta oma järgmine kostüüm.</string>

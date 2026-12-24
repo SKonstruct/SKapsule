@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">Débloquer les résolutions plus basses</string>
     <string name="gfx_shader_effects">Effets de shaders (expérimental)</string>
     <string name="pref_event_effects">Effets d\'événements</string>
+    <string name="battery_saver_note">Les effets de shaders, les effets d\'événements et le retour haptique sont désactivés tant que l\'économiseur de batterie est activé</string>
+    <string name="event_music_volume">Musique d\'événements: %1$d%%</string>
     <string name="game_stopped_title">Le jeu s\'est arrêté</string>
     <string name="game_stopped_message">Une erreur est survenue et le jeu ne peut pas continuer. Partagez le journal pour corriger le problème, puis quittez et relancez.</string>
     <string name="boot_keep_waiting">Continuer d\'attendre</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">Mods appliqués avec avertissements</string>
     <string name="gfx_show_cursor">Afficher le curseur</string>
     <string name="gfx_haptics">Retour haptique</string>
+    <string name="gfx_haptics_global">Retour haptique global</string>
     <string name="sidebar_websites">Outils web</string>
     <string name="web_hint_ah">Prix de l\'hôtel des ventes : cherchez par objet, UV et prix, et réglez des alertes.</string>
     <string name="web_hint_kozmas">Trouvez des objets, découvrez les marchands en stock et composez votre prochain costume.</string>

@@ -261,7 +261,7 @@ never turns the player; only the right stick (or a tap on the screen) does.
 Each stick's dialog has **Floating**: on, the stick appears under your thumb inside its pad (the left stick's default);
 off, it is a fixed circle (the right stick's default). The right stick also has **Attack when held**: off, it only aims,
 and the **Attack** button attacks. In a level, holding the right stick to charge gives haptic pulses (unless haptics are
-off in the launcher's sidebar). **Map** (top right) opens the game's map.
+off for the stick in its dialog, or for all controls in the launcher's sidebar). **Map** (top right) opens the game's map.
 
 ## News card
 

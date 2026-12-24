@@ -39,11 +39,12 @@ class TouchLayoutShareTest {
     fun bothAppsExportsParse() {
         for (file in listOf("controls-android-export.json", "controls-ios-export.json")) {
             val l = TouchLayoutShare.parse(fixture(file))
-            assertEquals("$file: all 16 known nodes", 16, l.nodes.size)
+            assertEquals("$file: all 15 known nodes", 15, l.nodes.size)
             assertNull("an id this build lacks is ignored", l.nodes["btn_future"])
             assertEquals(0.12f, l.nodes.getValue("btn_esc").xPercent, 1e-6f)
             assertEquals(1.5f, l.nodes.getValue("btn_esc").scale, 1e-6f)
-            assertFalse(l.nodes.getValue("btn_strafe").visible)
+            assertNull("the retired Strafe button is ignored", l.nodes["btn_strafe"])
+            assertFalse(l.nodes.getValue("btn_item4").visible)
             assertEquals(0.55f, l.globalOpacity, 1e-6f)
             assertTrue(l.actionBarVisible)
         }
@@ -153,7 +154,7 @@ class TouchLayoutShareTest {
         val esc = applied.nodes.first { it.id == "btn_esc" }
         assertEquals(0.12f, esc.xPercent, 1e-6f)
         assertEquals(1.5f, esc.scale, 1e-6f)
-        assertFalse(applied.nodes.first { it.id == "btn_strafe" }.visible)
+        assertFalse(applied.nodes.first { it.id == "btn_item4" }.visible)
         // ...but what each control sends is the app's own, and no control was added.
         val canonical = TouchControlManager.createDefaultLayout().nodes.associateBy { it.id }
         assertEquals(canonical.keys, applied.nodes.map { it.id }.toSet())

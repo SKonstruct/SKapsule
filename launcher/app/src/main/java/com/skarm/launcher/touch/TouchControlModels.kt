@@ -37,6 +37,8 @@ data class ControlNode(
     var fixedBase: Boolean? = null,
     /** Right stick only: it turns the player and never attacks. */
     var aimOnly: Boolean = false,
+    /** Stored inverted, as [holdFacing], so layouts saved before the option vibrate. */
+    var hapticsOff: Boolean = false,
 ) {
     val isFixed: Boolean get() = fixedBase ?: (type == ControlType.JOYSTICK_RIGHT)
 
@@ -44,6 +46,12 @@ data class ControlNode(
         get() = !holdFacing
         set(value) {
             holdFacing = !value
+        }
+
+    var haptics: Boolean
+        get() = !hapticsOff
+        set(value) {
+            hapticsOff = !value
         }
 
     /** Bottom action row (attacks + items), with its own show/hide switch. Derived from the id so older layouts get it too. */
@@ -176,8 +184,9 @@ object TouchControlManager {
         }
     }
 
-    /** Fills what an earlier version's save lacks, moving nothing the player placed. */
+    /** Fills what an earlier version's save lacks and drops the retired Strafe button, moving nothing the player placed. */
     internal fun addMissing(nodes: MutableList<ControlNode>) {
+        nodes.removeAll { it.id == "btn_strafe" }
         nodes.filter { it.type != ControlType.BUTTON && it.fixedBase == null }.forEach {
             it.fixedBase = it.isFixed
             // The right stick's default grew; a size the player chose stays.
@@ -189,7 +198,7 @@ object TouchControlManager {
     }
 
     /**
-     * Kept from the old layout: opacity, Show Controls, resolution, Auto rotate player and the right stick's attack switch. v2.4.6 layouts have no
+     * Kept from the old layout: opacity, Show Controls, resolution, Auto rotate player, the right stick's attack switch and haptics. v2.4.6 layouts have no
      * `defaultVersion`/`holdFacing` (read as 0/off, so Auto rotate stays on) and their opacity of 0.4 was that release's
      * default, not a choice, so it takes the current default.
      */
@@ -202,7 +211,14 @@ object TouchControlManager {
         fresh.nodes.filter { it.type == ControlType.JOYSTICK_LEFT }.forEach { it.autoRotate = autoRotate }
         val aimOnly = old.nodes.firstOrNull { it.type == ControlType.JOYSTICK_RIGHT }?.aimOnly ?: false
         fresh.nodes.filter { it.type == ControlType.JOYSTICK_RIGHT }.forEach { it.aimOnly = aimOnly }
+        keepHaptics(old, fresh)
         return fresh
+    }
+
+    /** Haptics is the player's preference, not part of an arrangement: a reset, preset or import leaves it alone. */
+    internal fun keepHaptics(from: TouchLayoutData, to: TouchLayoutData) {
+        val off = from.nodes.filter { it.hapticsOff }.map { it.id }.toSet()
+        to.nodes.forEach { it.hapticsOff = it.id in off }
     }
 
     fun saveLayout(context: Context, layout: TouchLayoutData) {
@@ -220,7 +236,7 @@ object TouchControlManager {
         buttonCode = AXIS_RTRIGGER, isAxisTrigger = true, label = "Attack",
     )
 
-    /** E, the game's interact key (The Watch objects), below Strafe. */
+    /** E, the game's interact key (The Watch objects), below the attacks. */
     private fun defaultInteractNode() = ControlNode(
         "btn_interact", ControlType.BUTTON, ATTACKS_X, 0.83f, keyCode = KEY_E, label = "E",
     )
@@ -229,8 +245,8 @@ object TouchControlManager {
 
     fun createDefaultLayout(): TouchLayoutData {
         // Hand-tuned positions on a grid (the iOS port holds the same numbers, SKTouchControls.m): mirrored sticks, the right one larger, a
-        // right column of four (Prev Weap, Attack, Defend, Next Weap) with Bash and Dodge beside Prev Weap, attacks 1-3 and
-        // Strafe right of the left stick, items 4-7 along the bottom.
+        // right column of four (Prev Weap, Attack, Defend, Next Weap) with Bash and Dodge beside Prev Weap, attacks 1-3
+        // right of the left stick, items 4-7 along the bottom.
         val layout = TouchLayoutData(defaultVersion = DEFAULT_LAYOUT_VERSION)
 
         // The left stick floats: it appears under the thumb inside a square pad. The right one is fixed, so aim snaps to a target.
@@ -242,7 +258,8 @@ object TouchControlManager {
         // Escape: top-left, level with the chrome row beside it.
         layout.nodes.add(ControlNode("btn_esc", ControlType.BUTTON, ESC_X, ESC_Y, keyCode = KEY_ESCAPE, label = "ESC"))
 
-        layout.nodes.add(ControlNode("btn_strafe", ControlType.BUTTON, ATTACKS_X, 0.72f, buttonCode = GP_BTN_RIGHT_THUMB, isToggle = true, label = "Strafe"))
+        // The Strafe button is retired for now. To bring it back, restore this line and stop addMissing removing it.
+        // layout.nodes.add(ControlNode("btn_strafe", ControlType.BUTTON, ATTACKS_X, 0.72f, buttonCode = GP_BTN_RIGHT_THUMB, isToggle = true, label = "Strafe"))
 
         layout.nodes.add(defaultInteractNode())
 

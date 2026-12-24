@@ -18,6 +18,8 @@
     <string name="gfx_unlock_low_res">解锁更低分辨率</string>
     <string name="gfx_shader_effects">着色器特效（实验性）</string>
     <string name="pref_event_effects">活动特效</string>
+    <string name="battery_saver_note">省电模式开启时，着色器特效、活动特效和触觉反馈会关闭</string>
+    <string name="event_music_volume">活动音乐：%1$d%%</string>
     <string name="game_stopped_title">游戏已停止</string>
     <string name="game_stopped_message">发生错误导致游戏无法继续。请分享日志以便排查修复，然后退出并重新启动。</string>
     <string name="boot_keep_waiting">继续等待</string>
@@ -209,6 +211,7 @@
     <string name="mod_applied_warnings">应用模组时出现警告</string>
     <string name="gfx_show_cursor">显示鼠标光标</string>
     <string name="gfx_haptics">触觉反馈</string>
+    <string name="gfx_haptics_global">全局触觉反馈</string>
     <string name="sidebar_websites">网络工具</string>
     <string name="web_hint_ah">拍卖行价格：按物品、UV 和价格搜索，并设置提醒。</string>
     <string name="web_hint_kozmas">查找物品，发现有库存的商人，搭配你的下一套服装。</string>

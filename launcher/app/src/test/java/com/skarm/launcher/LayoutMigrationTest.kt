@@ -1,6 +1,7 @@
 package com.skarm.launcher
 
 import com.google.gson.Gson
+import com.skarm.launcher.touch.ControlNode
 import com.skarm.launcher.touch.ControlType
 import com.skarm.launcher.touch.TouchControlManager
 import com.skarm.launcher.touch.TouchLayoutData
@@ -84,5 +85,28 @@ class LayoutMigrationTest {
         TouchControlManager.addMissing(nodes)
 
         assertEquals(1.6f, nodes.first { it.id == "joy_face" }.scale, 0f)
+    }
+
+    @Test
+    fun aSavedStrafeButtonIsDroppedAndNothingElseMoves() {
+        val nodes = TouchControlManager.createDefaultLayout().nodes
+        nodes.first { it.id == "btn_esc" }.xPercent = 0.9f
+        val kept = nodes.map { it.copy() }
+        nodes.add(ControlNode("btn_strafe", ControlType.BUTTON, 0.36f, 0.72f, buttonCode = 10, isToggle = true, label = "Strafe"))
+
+        TouchControlManager.addMissing(nodes)
+
+        assertEquals(kept, nodes)
+    }
+
+    @Test
+    fun hapticsIsPerControlOnByDefaultAndSurvivesANewArrangement() {
+        val old = older()
+        assertTrue(Gson().fromJson("{\"id\":\"btn_esc\",\"type\":\"BUTTON\"}", ControlNode::class.java).haptics)
+        old.nodes.first { it.id == "btn_ab1" }.haptics = false
+
+        val reset = TouchControlManager.resetToCurrentDefault(old)
+
+        assertEquals(listOf("btn_ab1"), reset.nodes.filter { !it.haptics }.map { it.id })
     }
 }
