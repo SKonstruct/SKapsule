@@ -90,6 +90,7 @@
     <string name="sidebar_check_updates">Проверить обновления</string>
     <string name="mods_game_running">Сначала закройте игру: моды изменяют открытые файлы.</string>
     <string name="update_download_failed">Не удалось загрузить обновление. Проверьте соединение и повторите попытку.</string>
+    <string name="update_no_space">Недостаточно свободного места для установки обновления. Освободите место и повторите попытку.</string>
     <string name="mods_download_offline">Связь прервана. Проверьте соединение и повторите попытку.</string>
     <string name="update_checking">Проверка обновлений…</string>
     <string name="update_check_failed">Не удалось проверить обновления. Проверьте соединение и повторите попытку.</string>

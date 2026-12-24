@@ -30,7 +30,10 @@ object SkInstaller {
         getdownJar(context).absolutePath,
     ).joinToString(":")
 
-    fun isBootstrapped(context: Context): Boolean = isUsableJar(getdownJar(context)) && isUsableJar(bootstrapJar(context)) && manifest(context).isFile
+    fun isBootstrapped(context: Context): Boolean = isUsableJar(getdownJar(context)) && isUsableJar(bootstrapJar(context)) && !needsManifest(context)
+
+    /** No digests means no install finished, and an old manifest may name a version the server has dropped. */
+    private fun needsManifest(context: Context): Boolean = !manifest(context).isFile || !File(homeDir(context), "digest2.txt").isFile
 
     /** A copy killed halfway still passes isFile(), and the JVM then skips a jar it cannot open without saying so. */
     fun isUsableJar(jar: File): Boolean = jar.isFile && jar.length() > 0 &&
@@ -147,9 +150,14 @@ object SkInstaller {
         onProgress("Staging sk-bootstrap.jar…")
         stageBootstrapJar(context)
 
-        if (!manifest(context).isFile) {
+        if (needsManifest(context)) {
             onProgress("Fetching SK manifest…")
-            downloadManifest(context)
+            try {
+                downloadManifest(context)
+            } catch (e: Exception) {
+                if (!manifest(context).isFile) throw e
+                Log.w(TAG, "Keeping the stored manifest", e)
+            }
         }
     }
 

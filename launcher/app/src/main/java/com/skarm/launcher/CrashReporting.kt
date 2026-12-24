@@ -50,6 +50,20 @@ object CrashReporting {
             it is javax.net.ssl.SSLException || it is java.io.EOFException || it is java.net.ProtocolException
     }
 
+    /** A full disk, from a file write (ENOSPC) or from PackageInstaller reserving room for the APK. */
+    fun isOutOfStorage(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(8).any {
+        val message = it.message.orEmpty()
+        "ENOSPC" in message || "No space left on device" in message || "allocatable" in message
+    }
+
+    /** Getdown gave up on the network or the disk, and says so: nothing the app can fix. */
+    fun isUpdaterDownloadFailure(message: String): Boolean =
+        "unable to download the necessary files" in message || "m.init_error" in message
+
+    fun flush() {
+        if (Sentry.isEnabled()) Sentry.flush(2000)
+    }
+
     /** [type] is the grouping key. */
     fun report(type: String, message: String, extra: Map<String, String> = emptyMap()) {
         if (!Sentry.isEnabled()) return

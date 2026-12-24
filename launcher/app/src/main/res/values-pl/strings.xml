@@ -90,6 +90,7 @@
     <string name="sidebar_check_updates">Sprawdź aktualizacje</string>
     <string name="mods_game_running">Najpierw zamknij grę: mody modyfikują aktualnie otwarte pliki.</string>
     <string name="update_download_failed">Nie udało się pobrać aktualizacji. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="update_no_space">Za mało miejsca, aby zainstalować aktualizację. Zwolnij miejsce i spróbuj ponownie.</string>
     <string name="mods_download_offline">Połączenie zostało przerwane. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="update_checking">Sprawdzanie aktualizacji…</string>
     <string name="update_check_failed">Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie.</string>

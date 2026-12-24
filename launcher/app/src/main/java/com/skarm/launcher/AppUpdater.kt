@@ -9,8 +9,11 @@ import android.content.pm.PackageInstaller
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import android.widget.Toast
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -28,6 +31,8 @@ object AppUpdater {
     private const val KEY_SKIPPED_VERSION = "update_skipped_version"
     private const val CACHE_TTL_MS = 6 * 60 * 60 * 1000L
     private const val INSTALL_ACTION = "com.skarm.launcher.INSTALL_RESULT"
+
+    private val installLock = Mutex()
 
     data class Release(
         val version: String,
@@ -159,7 +164,8 @@ object AppUpdater {
     ) {
         val apkUrl = release.apkUrl ?: throw IOException("Release has no APK asset")
         val apk = File(context.cacheDir, "update-${release.version}.apk")
-        withContext(Dispatchers.IO) {
+        // A recreated Activity can start a second download, which would delete the first one's files.
+        installLock.withLock { withContext(Dispatchers.IO) {
             // An earlier attempt's APK or .part is 90 MB of dead weight.
             context.cacheDir.listFiles { f -> f.name.startsWith("update-") }?.forEach { it.delete() }
             try {
@@ -170,7 +176,7 @@ object AppUpdater {
                 apk.delete()
                 File(apk.path + ".part").delete()
             }
-        }
+        } }
     }
 
     private fun download(url: String, dest: File, onProgress: (Long, Long) -> Unit) {
@@ -236,8 +242,15 @@ object AppUpdater {
         }
     }
 
-    /** Forwards PackageInstaller's "needs user confirmation" intent to the system installer UI; the caller unregisters it. */
-    fun registerInstallReceiver(context: Context, onFailure: (String) -> Unit): BroadcastReceiver {
+    private var installReceiver: BroadcastReceiver? = null
+
+    /**
+     * Forwards PackageInstaller's "needs user confirmation" intent to the system installer UI. Held by the application,
+     * so a rotation that recreates the screen mid-download cannot lose the prompt. Main thread only.
+     */
+    fun ensureInstallReceiver(context: Context) {
+        if (installReceiver != null) return
+        val app = context.applicationContext
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
@@ -249,17 +262,18 @@ object AppUpdater {
 
                     PackageInstaller.STATUS_SUCCESS -> Unit
 
-                    else -> onFailure(
-                        intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                            ?: "Install failed",
-                    )
+                    else -> Toast.makeText(
+                        app,
+                        intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Install failed",
+                        Toast.LENGTH_LONG,
+                    ).show()
                 }
             }
         }
         ContextCompat.registerReceiver(
-            context, receiver, IntentFilter(INSTALL_ACTION),
+            app, receiver, IntentFilter(INSTALL_ACTION),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        return receiver
+        installReceiver = receiver
     }
 }

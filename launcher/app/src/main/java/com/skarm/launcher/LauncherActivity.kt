@@ -55,9 +55,6 @@ class LauncherActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLauncherBinding
 
-    /** Registered lazily by installUpdate; see the note there. */
-    private var installReceiver: android.content.BroadcastReceiver? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Debug builds only: adb start with the editor's class name, for testing the pack's tools. Silverweave goes the way its button does.
@@ -221,8 +218,6 @@ class LauncherActivity : AppCompatActivity() {
     /** Share Logs needs something to send: a launch this install or a crash dump. Re-checked on resume (:game writes the marker). */
     override fun onDestroy() {
         splash?.cancel()
-        installReceiver?.let { runCatching { unregisterReceiver(it) } }
-        installReceiver = null
         super.onDestroy()
     }
 
@@ -587,7 +582,11 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun ensureRuntime() {
         // onResume follows onCreate: this instance's own install is already on screen, and waiting would re-run it after a failure.
-        if (installingRuntime && ownsRuntimeInstall) return
+        // onResume has just switched Launch back on, and a game started now would find half its files.
+        if (installingRuntime && ownsRuntimeInstall) {
+            setButtonsEnabled(false)
+            return
+        }
         if (installingRuntime) {
             // Another instance of this screen (recreated mid-install) owns the job. Wait for it
             // instead of starting a second extraction over the same directory.
@@ -759,6 +758,10 @@ class LauncherActivity : AppCompatActivity() {
     private fun openSilverweave() {
         if (!File(filesDir, "sk/code/projectx-pcode.jar").isFile) {
             Toast.makeText(this, R.string.silverweave_needs_game, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (installingRuntime || !JreInstaller.isInstalled(this) || !LwjglInstaller.isInstalled(this)) {
+            Toast.makeText(this, R.string.setup_starting, Toast.LENGTH_SHORT).show()
             return
         }
         val button = binding.sidebarBtnSilverweave
@@ -1142,13 +1145,7 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun installUpdate(release: AppUpdater.Release) {
         val progress = showProgressDialog(R.string.update_downloading, getString(R.string.progress_starting_download))
-        // Outlives this call: PackageInstaller.commit() broadcasts asynchronously, so the system installer's intent arrives well
-        // after downloadAndInstall() returns. Registered for the Activity's lifetime, torn down in onDestroy.
-        if (installReceiver == null) {
-            installReceiver = AppUpdater.registerInstallReceiver(this) { message ->
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-            }
-        }
+        AppUpdater.ensureInstallReceiver(this)
         lifecycleScope.launch {
             try {
                 AppUpdater.downloadAndInstall(this@LauncherActivity, release) { done, total ->
@@ -1161,12 +1158,14 @@ class LauncherActivity : AppCompatActivity() {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e("LauncherActivity", "Update install failed", e)
                 val offline = CrashReporting.isConnectionProblem(e)
-                if (!offline) CrashReporting.report("update_install_failed", e.toString(), mapOf("version" to release.version))
-                Toast.makeText(
-                    this@LauncherActivity,
-                    if (offline) getString(R.string.update_download_failed) else "Update failed: ${e.message}",
-                    Toast.LENGTH_LONG,
-                ).show()
+                val full = CrashReporting.isOutOfStorage(e)
+                if (!offline && !full) CrashReporting.report("update_install_failed", e.toString(), mapOf("version" to release.version))
+                val text = when {
+                    full -> getString(R.string.update_no_space)
+                    offline -> getString(R.string.update_download_failed)
+                    else -> "Update failed: ${e.message}"
+                }
+                Toast.makeText(this@LauncherActivity, text, Toast.LENGTH_LONG).show()
             } finally {
                 progress.dialog.dismissSafely()
             }

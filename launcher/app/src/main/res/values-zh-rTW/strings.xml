@@ -90,6 +90,7 @@
     <string name="sidebar_check_updates">檢查更新</string>
     <string name="mods_game_running">請先關閉遊戲：模組會修改正在使用的檔案。</string>
     <string name="update_download_failed">無法下載更新。請檢查網路連線後重試。</string>
+    <string name="update_no_space">儲存空間不足，無法安裝更新。請清出空間後重試。</string>
     <string name="mods_download_offline">連線中斷。請檢查網路連線後重試。</string>
     <string name="update_checking">正在檢查更新…</string>
     <string name="update_check_failed">無法檢查更新。請檢查網路連線後重試。</string>

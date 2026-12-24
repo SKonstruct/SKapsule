@@ -33,7 +33,13 @@ data class ControlNode(
     val keyCode: Int = -1,
     /** Left stick only; stored inverted so layouts saved before the option (Gson leaves a missing field false) keep auto-rotate on. */
     var holdFacing: Boolean = false,
+    /** Sticks only; null (saved before the option) means the stick's default: the right one is fixed, the left floats. */
+    var fixedBase: Boolean? = null,
+    /** Right stick only: it turns the player and never attacks. */
+    var aimOnly: Boolean = false,
 ) {
+    val isFixed: Boolean get() = fixedBase ?: (type == ControlType.JOYSTICK_RIGHT)
+
     var autoRotate: Boolean
         get() = !holdFacing
         set(value) {
@@ -71,6 +77,8 @@ object TouchControlManager {
 
     const val KEY_ESCAPE = 256
     const val KEY_E = 69
+    /** The game's default for its map (`Command.TOGGLE_MAP`). */
+    const val KEY_B = 66
 
     // Render-scale bounds; the default is the minimum, for the largest HUD.
     // 0.6, not 0.5: at half scale a 1080p-tall device gets a 540 px surface and SK's UI stops laying out (character select
@@ -85,6 +93,11 @@ object TouchControlManager {
 
     private const val STICK_Y = 0.60f
     private const val STICK_SCALE = 1.10f
+    private const val RIGHT_STICK_SCALE = 1.30f
+
+    /** Top right, below the standalone editor's Done button. */
+    private const val MAP_X = 0.95f
+    private const val MAP_Y = 0.20f
 
     private const val ATTACKS_X = 0.36f
 
@@ -151,8 +164,7 @@ object TouchControlManager {
                 node.scale = node.scale.coerceIn(MIN_NODE_SCALE, MAX_NODE_SCALE)
                 ACTION_BAR_LABELS[node.id]?.let { node.copy(label = it) } ?: node
             }
-            if (data.nodes.none { it.id == "btn_attack" }) data.nodes.add(defaultAttackNode())
-            if (data.nodes.none { it.id == "btn_interact" }) data.nodes.add(defaultInteractNode())
+            addMissing(data.nodes)
             if (data.defaultVersion < DEFAULT_LAYOUT_VERSION) {
                 // Made from an older default: start over from the current one, once.
                 return resetToCurrentDefault(data).also { saveLayout(context, it) }
@@ -164,8 +176,20 @@ object TouchControlManager {
         }
     }
 
+    /** Fills what an earlier version's save lacks, moving nothing the player placed. */
+    internal fun addMissing(nodes: MutableList<ControlNode>) {
+        nodes.filter { it.type != ControlType.BUTTON && it.fixedBase == null }.forEach {
+            it.fixedBase = it.isFixed
+            // The right stick's default grew; a size the player chose stays.
+            if (it.type == ControlType.JOYSTICK_RIGHT && abs(it.scale - STICK_SCALE) < 0.005f) it.scale = RIGHT_STICK_SCALE
+        }
+        if (nodes.none { it.id == "btn_attack" }) nodes.add(defaultAttackNode())
+        if (nodes.none { it.id == "btn_interact" }) nodes.add(defaultInteractNode())
+        if (nodes.none { it.id == "btn_map" }) nodes.add(defaultMapNode())
+    }
+
     /**
-     * Kept from the old layout: opacity, Show Controls, resolution and Auto rotate player. v2.4.6 layouts have no
+     * Kept from the old layout: opacity, Show Controls, resolution, Auto rotate player and the right stick's attack switch. v2.4.6 layouts have no
      * `defaultVersion`/`holdFacing` (read as 0/off, so Auto rotate stays on) and their opacity of 0.4 was that release's
      * default, not a choice, so it takes the current default.
      */
@@ -176,6 +200,8 @@ object TouchControlManager {
         fresh.renderScale = old.renderScale
         val autoRotate = old.nodes.firstOrNull { it.type == ControlType.JOYSTICK_LEFT }?.autoRotate ?: true
         fresh.nodes.filter { it.type == ControlType.JOYSTICK_LEFT }.forEach { it.autoRotate = autoRotate }
+        val aimOnly = old.nodes.firstOrNull { it.type == ControlType.JOYSTICK_RIGHT }?.aimOnly ?: false
+        fresh.nodes.filter { it.type == ControlType.JOYSTICK_RIGHT }.forEach { it.aimOnly = aimOnly }
         return fresh
     }
 
@@ -199,17 +225,19 @@ object TouchControlManager {
         "btn_interact", ControlType.BUTTON, ATTACKS_X, 0.83f, keyCode = KEY_E, label = "E",
     )
 
+    private fun defaultMapNode() = ControlNode("btn_map", ControlType.BUTTON, MAP_X, MAP_Y, keyCode = KEY_B, label = "Map")
+
     fun createDefaultLayout(): TouchLayoutData {
-        // Hand-tuned positions on a grid (the iOS port holds the same numbers, SKTouchControls.m): mirrored sticks of one size, a
+        // Hand-tuned positions on a grid (the iOS port holds the same numbers, SKTouchControls.m): mirrored sticks, the right one larger, a
         // right column of four (Prev Weap, Attack, Defend, Next Weap) with Bash and Dodge beside Prev Weap, attacks 1-3 and
         // Strafe right of the left stick, items 4-7 along the bottom.
         val layout = TouchLayoutData(defaultVersion = DEFAULT_LAYOUT_VERSION)
 
-        // Both sticks float: each appears under the thumb inside a square pad in its half of the screen.
-        layout.nodes.add(ControlNode("joy_move", ControlType.JOYSTICK_LEFT, 0.20f, STICK_Y, scale = STICK_SCALE))
+        // The left stick floats: it appears under the thumb inside a square pad. The right one is fixed, so aim snaps to a target.
+        layout.nodes.add(ControlNode("joy_move", ControlType.JOYSTICK_LEFT, 0.20f, STICK_Y, scale = STICK_SCALE, fixedBase = false))
 
         // Right Joystick (Face): hold to charge or aim, tap for the primary attack (Joystick implementation).
-        layout.nodes.add(ControlNode("joy_face", ControlType.JOYSTICK_RIGHT, 0.80f, STICK_Y, scale = STICK_SCALE))
+        layout.nodes.add(ControlNode("joy_face", ControlType.JOYSTICK_RIGHT, 0.80f, STICK_Y, scale = RIGHT_STICK_SCALE, fixedBase = true))
 
         // Escape: top-left, level with the chrome row beside it.
         layout.nodes.add(ControlNode("btn_esc", ControlType.BUTTON, ESC_X, ESC_Y, keyCode = KEY_ESCAPE, label = "ESC"))
@@ -217,6 +245,8 @@ object TouchControlManager {
         layout.nodes.add(ControlNode("btn_strafe", ControlType.BUTTON, ATTACKS_X, 0.72f, buttonCode = GP_BTN_RIGHT_THUMB, isToggle = true, label = "Strafe"))
 
         layout.nodes.add(defaultInteractNode())
+
+        layout.nodes.add(defaultMapNode())
 
         layout.nodes.add(ControlNode("btn_defend", ControlType.BUTTON, 0.664f, 0.648f, buttonCode = AXIS_LTRIGGER, isAxisTrigger = true, label = "Defend"))
 

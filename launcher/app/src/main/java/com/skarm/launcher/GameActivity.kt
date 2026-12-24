@@ -92,9 +92,12 @@ open class GameActivity :
     // reports the failure, or no status change for BOOT_STALL_MS does.
     private var bootFailed = false
     private var bootDialog: AlertDialog? = null
+    private var stalls = 0
     private val bootHandler = Handler(Looper.getMainLooper())
     private val bootWatchdog = Runnable {
         if (binding.bootOverlay.visibility != View.VISIBLE || dismissing || bootFailed) return@Runnable
+        // Android throttles the boot in the background, so silence there is no stall; onStart counts again.
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@Runnable
         // The Steam sign-in QR can legitimately sit unanswered.
         if (signInDialog != null) kickBootWatchdog() else failBoot(getString(R.string.boot_timeout), stalled = true)
     }
@@ -1052,7 +1055,9 @@ open class GameActivity :
         )
         // The launcher unpacks LWJGL again the next time it starts.
         LwjglInstaller.invalidate(this)
-        return getString(R.string.boot_error_files)
+        // The second line is for the report only.
+        return getString(R.string.boot_error_files) + "\n" +
+            bad.joinToString { "${it.name} (${it.length()} bytes)" }.ifEmpty { "no LWJGL jars staged" }
     }
 
     private fun isOnline(): Boolean {
@@ -1098,15 +1103,32 @@ open class GameActivity :
             bootFailed = true
             bootHandler.removeCallbacks(bootWatchdog)
             Log.e(TAG, "Boot failed: $reported")
+            val lastStatus = binding.bootStatus.text
             binding.bootStatus.text = message
             // A boot that fails or stalls with no connection is the user's network, not a fault in the game's updater.
-            if (isOnline()) CrashReporting.report(if (stalled) "boot_timeout" else "boot_failed", reported)
+            val report = {
+                if (isOnline() && !CrashReporting.isUpdaterDownloadFailure(reported)) {
+                    CrashReporting.report(
+                        if (stalled) "boot_timeout" else "boot_failed",
+                        if (stalled) "No boot progress (last status: $lastStatus)" else reported,
+                    )
+                }
+            }
+            // One stall may only be a slow device: it counts when it happens again or the player gives up.
+            val silent = stalled && ++stalls == 1
+            if (!silent) report()
             val builder = AlertDialog.Builder(this)
                 .setTitle(R.string.boot_failed_title)
                 .setMessage(message)
                 .setCancelable(false)
                 .setPositiveButton(R.string.share_logs, null)
-                .setNegativeButton(R.string.exit_confirm_yes) { _, _ -> shutdownGame() }
+                .setNegativeButton(R.string.exit_confirm_yes) { _, _ ->
+                    if (silent) {
+                        report()
+                        CrashReporting.flush()
+                    }
+                    shutdownGame()
+                }
             if (stalled) {
                 builder.setNeutralButton(R.string.boot_keep_waiting) { _, _ ->
                     bootFailed = false
@@ -1131,6 +1153,7 @@ open class GameActivity :
     override fun onStart() {
         super.onStart()
         if (jvmKicked) {
+            kickBootWatchdog()
             bootHandler.removeCallbacks(memoryLogger)
             bootHandler.postDelayed(memoryLogger, MEMORY_LOG_INTERVAL_MS)
         }

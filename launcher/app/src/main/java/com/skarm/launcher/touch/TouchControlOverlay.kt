@@ -73,6 +73,8 @@ class TouchControlOverlay @JvmOverloads constructor(
     private var cachedNodeTitle: TextView? = null
     private var cachedVisibleSwitch: Switch? = null
     private var cachedAutoRotateSwitch: Switch? = null
+    private var cachedFloatingSwitch: Switch? = null
+    private var cachedAttackSwitch: Switch? = null
     private var cachedScaleLabel: TextView? = null
     private var cachedScaleSlider: SeekBar? = null
 
@@ -303,6 +305,27 @@ class TouchControlOverlay @JvmOverloads constructor(
                 setOnCheckedChangeListener { _, isChecked ->
                     selectedView?.node?.autoRotate = isChecked
                     syncFacingLock()
+                }
+            }.also { addView(it) }
+            cachedFloatingSwitch = Switch(context).apply {
+                text = "Floating"
+                setTextColor(Color.WHITE)
+                visibility = View.GONE
+                setOnCheckedChangeListener { _, isChecked ->
+                    val view = selectedView ?: return@setOnCheckedChangeListener
+                    if (view.node.type == ControlType.BUTTON || view.node.isFixed == !isChecked) return@setOnCheckedChangeListener
+                    view.node.fixedBase = !isChecked
+                    view.invalidate()
+                    this@TouchControlOverlay.requestLayout()
+                    this@TouchControlOverlay.post { dockNodePanel() }
+                }
+            }.also { addView(it) }
+            cachedAttackSwitch = Switch(context).apply {
+                text = "Attack when held"
+                setTextColor(Color.WHITE)
+                visibility = View.GONE
+                setOnCheckedChangeListener { _, isChecked ->
+                    selectedView?.node?.takeIf { it.type == ControlType.JOYSTICK_RIGHT }?.aimOnly = !isChecked
                 }
             }.also { addView(it) }
             val scaleLabel = whiteText("Scale").also { cachedScaleLabel = it }
@@ -609,9 +632,11 @@ class TouchControlOverlay @JvmOverloads constructor(
             val base = if (node.type == ControlType.BUTTON) baseBtnSize * BUTTON_SIZE_FACTOR else baseJoySize
             val size = base * node.scale
 
-            // A stick lives in a square zone around its saved spot (kept on screen); it appears inside it, under the thumb.
+            // A floating stick lives in a square zone around its saved spot (kept on screen) and appears inside it, under the thumb;
+            // a fixed one stays at the spot, in a box only a little larger than its circle.
             if (view is TouchJoystickView) {
-                val zone = minOf(size * FLOAT_ZONE_FACTOR, h * 0.62f, w * 0.36f)
+                val factor = if (node.isFixed) FIXED_REACH_FACTOR else FLOAT_ZONE_FACTOR
+                val zone = minOf(size * factor, h * 0.62f, w * 0.36f)
                 val zl = (w * node.xPercent - zone / 2f).coerceIn(0f, maxOf(0f, w - zone))
                 val zt = (h * node.yPercent - zone / 2f).coerceIn(0f, maxOf(0f, h - zone))
                 view.stickRadius = minOf(size / 2f, zone / 2f)
@@ -1054,6 +1079,14 @@ class TouchControlOverlay @JvmOverloads constructor(
                 visibility = if (node.type == ControlType.JOYSTICK_LEFT) View.VISIBLE else View.GONE
                 isChecked = node.autoRotate
             }
+            cachedFloatingSwitch?.apply {
+                visibility = if (node.type == ControlType.BUTTON) View.GONE else View.VISIBLE
+                isChecked = !node.isFixed
+            }
+            cachedAttackSwitch?.apply {
+                visibility = if (node.type == ControlType.JOYSTICK_RIGHT) View.VISIBLE else View.GONE
+                isChecked = !node.aimOnly
+            }
             scaleSlider.progress = ((node.scale - 0.5f) * 100).roundToInt()
             cachedScaleLabel?.text = scaleText(node.scale)
             nodePanel.visibility = View.VISIBLE
@@ -1113,6 +1146,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         private const val EDIT_MODE_MIN_OPACITY = 0.85f
 
         private const val FLOAT_ZONE_FACTOR = 1.5f
+        private const val FIXED_REACH_FACTOR = 1.25f
 
         private const val BUTTON_SIZE_FACTOR = 0.8f
 

@@ -104,6 +104,7 @@
     <string name="sidebar_check_updates">Check for Updates</string>
     <string name="mods_game_running">Close the game first: mods change files it has open.</string>
     <string name="update_download_failed">Couldn\'t download the update. Check your connection and try again.</string>
+    <string name="update_no_space">Not enough free storage to install the update. Free up some space and try again.</string>
     <string name="mods_download_offline">The connection dropped. Check your connection and try again.</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Couldn\'t check for updates. Check your connection and try again.</string>

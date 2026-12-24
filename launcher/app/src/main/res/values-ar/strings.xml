@@ -90,6 +90,7 @@
     <string name="sidebar_check_updates">التحقق من وجود تحديثات</string>
     <string name="mods_game_running">أغلق اللعبة أولاً: تُعدّل التعديلات ملفات قيد الاستخدام.</string>
     <string name="update_download_failed">تعذر تنزيل التحديث. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="update_no_space">لا توجد مساحة تخزين كافية لتثبيت التحديث. أفرغ بعض المساحة وحاول مرة أخرى.</string>
     <string name="mods_download_offline">انقطع الاتصال. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="update_checking">جارٍ التحقق من وجود تحديثات…</string>
     <string name="update_check_failed">تعذر التحقق من وجود تحديثات. تحقق من اتصالك وحاول مرة أخرى.</string>

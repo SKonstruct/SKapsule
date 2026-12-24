@@ -172,6 +172,8 @@ internal fun strafeHeld(
 ): Boolean = latched || (leftActive && !rightActive && ((autoRotateOff && !tapDown) || tapSettled))
 
 private const val GHOST_ALPHA = 0x30
+private const val CHARGE_MS = 400L
+private const val CHARGE_TICK_MS = 220L
 
 class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(context, node) {
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -218,6 +220,20 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
 
     private val zoneRect = RectF()
 
+    /** Right stick: this press holds the trigger, so its release must let go of it. */
+    private var charging = false
+    private var charged = false
+    private val chargePulse = object : Runnable {
+        override fun run() {
+            if (!charging || !hasWindowFocus() || !inCombat()) return
+            if (charged) Haptics.chargeTick(this@TouchJoystickView) else Haptics.charged(this@TouchJoystickView)
+            charged = true
+            postDelayed(this, CHARGE_TICK_MS)
+        }
+    }
+
+    private fun inCombat() = TouchControlManager.combatButtonsShown(NativeBridge.combatState)
+
     private fun placeBase(x: Float, y: Float): Pair<Float, Float> {
         val r = radius()
         val newX = x.coerceIn(r, maxOf(r, width - r))
@@ -236,6 +252,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     private var lastReportedY = 0f
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(chargePulse)
         // A rebuilt layout replaces this joystick: finish its aim release now, or it fires later and zeroes the new one's aim.
         releaseAimTask?.let {
             removeCallbacks(it)
@@ -274,6 +291,13 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
     override fun onDraw(canvas: Canvas) {
         val radius = radius()
 
+        if (node.isFixed) {
+            canvas.drawCircle(baseX, baseY, radius, bgPaint)
+            canvas.drawCircle(knobX, knobY, radius * 0.4f, knobPaint)
+            super.onDraw(canvas)
+            return
+        }
+
         // The zone the stick may start in, always shown so the player knows where to put a thumb; the stick appears only under a held thumb.
         zoneRect.set(0f, 0f, width.toFloat(), height.toFloat())
         val corner = min(width, height) * 0.12f
@@ -298,12 +322,13 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                 if (!isDragging) {
                     val x = event.getX(pointerIndex)
                     val y = event.getY(pointerIndex)
-                    val radius = radius()
-                    placeBase(x, y)
+                    // A fixed stick keeps its centre and takes a touch a little outside the circle (the view is larger than it).
+                    val reach = if (node.isFixed) min(width, height) / 2f else radius()
+                    if (!node.isFixed) placeBase(x, y)
                     val dx = x - baseX
                     val dy = y - baseY
 
-                    if (sqrt((dx * dx + dy * dy).toDouble()) <= radius) {
+                    if (sqrt((dx * dx + dy * dy).toDouble()) <= reach) {
                         isDragging = true
                         pointerId = event.getPointerId(pointerIndex)
                         Haptics.engage(this)
@@ -316,12 +341,15 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
                             StrafeInput.setRightActive(true)
                         }
 
-                        if (node.type == ControlType.JOYSTICK_RIGHT) {
-                            // Charge starts on the first press: hold RT (SK charges while RT = +1) and aim with the stick; a quick tap is a short RT press, the basic primary attack.
-                            NativeBridge.onGamepadAxis(TouchControlManager.AXIS_RTRIGGER, 1f)
-                        }
-
                         updateKnob(x, y)
+
+                        // Aim first, so the first attack goes where the thumb landed. SK charges while RT = +1; a quick tap is the primary attack.
+                        if (node.type == ControlType.JOYSTICK_RIGHT && !node.aimOnly) {
+                            charging = true
+                            charged = false
+                            NativeBridge.onGamepadAxis(TouchControlManager.AXIS_RTRIGGER, 1f)
+                            if (inCombat()) postDelayed(chargePulse, CHARGE_MS)
+                        }
                     }
                 }
             }
@@ -337,6 +365,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (isDragging && event.getPointerId(pointerIndex) == pointerId) {
+                    if (charged) Haptics.fire(this)
                     release()
                 }
             }
@@ -354,7 +383,10 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         pointerId = -1
         resetKnob()
 
-        if (node.type == ControlType.JOYSTICK_RIGHT) {
+        if (charging) {
+            charging = false
+            charged = false
+            removeCallbacks(chargePulse)
             NativeBridge.onGamepadAxis(TouchControlManager.AXIS_RTRIGGER, -1f)
         }
     }
@@ -369,7 +401,7 @@ class TouchJoystickView(context: Context, node: ControlNode) : BaseTouchControl(
         var dist = sqrt((dx * dx + dy * dy).toDouble()).toFloat()
 
         // The base follows a thumb dragged past its range by the excess, so it never runs out of travel; kept inside the zone.
-        if (dist > maxDist) {
+        if (dist > maxDist && !node.isFixed) {
             val over = dist - maxDist
             val (movedX, movedY) = placeBase(baseX + dx / dist * over, baseY + dy / dist * over)
             dx -= movedX

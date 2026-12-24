@@ -2,6 +2,8 @@ package com.skarm.launcher
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -108,7 +110,15 @@ object ModsApplier {
         fun hasLocaleChanges(): Boolean = !locale.isNullOrEmpty()
     }
 
+    // A recreated Activity starts its own sync while the first one's file work is still running.
+    private val applyLock = Mutex()
+
     suspend fun apply(
+        gameHome: File,
+        onProgress: (status: String, current: Int, total: Int) -> Unit,
+    ): ApplyStats = applyLock.withLock { applyLocked(gameHome, onProgress) }
+
+    private suspend fun applyLocked(
         gameHome: File,
         onProgress: (status: String, current: Int, total: Int) -> Unit,
     ): ApplyStats = withContext(Dispatchers.IO) {
@@ -406,6 +416,11 @@ object ModsApplier {
     suspend fun remove(
         gameHome: File,
         onProgress: (status: String, current: Int, total: Int) -> Unit,
+    ): Int = applyLock.withLock { removeLocked(gameHome, onProgress) }
+
+    private suspend fun removeLocked(
+        gameHome: File,
+        onProgress: (status: String, current: Int, total: Int) -> Unit,
     ): Int = withContext(Dispatchers.IO) {
         val rsrcDir = File(gameHome, "rsrc")
         if (!rsrcDir.exists()) {
@@ -503,7 +518,10 @@ object ModsApplier {
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
         try {
-            if (conn.responseCode != 200) throw java.net.ProtocolException("HTTP ${conn.responseCode} fetching $url")
+            val code = conn.responseCode
+            // The server drops old versions' files, so only an outdated install gets these.
+            if (code == 403 || code == 404) throw UserActionException("Your game is out of date. Launch it once to update, then try again.")
+            if (code != 200) throw java.net.ProtocolException("HTTP $code fetching $url")
             // Verified against the digest afterwards, but bounded so a bad response cannot fill storage first.
             conn.inputStream.use { input ->
                 dest.outputStream().use { out ->

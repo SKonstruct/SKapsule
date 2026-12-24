@@ -73,8 +73,8 @@ static struct {
     char cacio_dir[1024];
     char frenchpress_jar[1024];  // prepended to SK classpath (-Dfrenchpress.jar); empty = off
     char cred_file[1024];        // FRENCHPRESS_CRED_FILE (Steam refresh-token store)
-    char web_user[256];         // SK_WEB_USER: saved web account, passed to the game as its login
-    char web_pass[256];          // SK_WEB_PASS
+    char web_user[256];         // saved web account, held until SkBootstrap takes it
+    char web_pass[256];
     char bin_dir[1024];          // prepended to PATH so SK's Runtime.exec finds our xdg-open shim
     int initial_screen_width;
     int initial_screen_height;
@@ -169,7 +169,8 @@ static bool egl_bring_up(void) {
     pthread_mutex_lock(&egl_lock);
     bool ok = false;
 
-    if (gfx.display == EGL_NO_DISPLAY) {
+    // Also after a failed initialise or config choice, which leaves a display with no config.
+    if (gfx.display == EGL_NO_DISPLAY || !gfx.config) {
         gfx.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
         if (gfx.display == EGL_NO_DISPLAY) { LOGE("eglGetDisplay failed"); goto out; }
 
@@ -757,6 +758,19 @@ static void art_boot_failed(const char *msg) {
     (*env)->DeleteLocalRef(env, s);
 }
 
+// The second line goes with the crash report, not to the user. A broken runtime loses its stamp, so the launcher reinstalls it.
+static void runtime_load_failed(const char *step) {
+    const char *why = dlerror();
+    char msg[768];
+    snprintf(msg, sizeof msg, "The Java runtime could not be loaded. Restart SKapsule to reinstall it.\n%s: %s",
+             step, why ? why : "unknown");
+    LOGE("%s", msg);
+    char stamp[1100];
+    snprintf(stamp, sizeof stamp, "%s/.version", jvm.jre_home);
+    unlink(stamp);
+    art_boot_failed(msg);
+}
+
 static void art_render_ready(void) {
     JNIEnv *env = art_env();
     if (!env || !g_nb_cls || !g_nb_render_ready) return;
@@ -891,6 +905,18 @@ static jstring JNICALL sk_native_take_sign_in_guard_code(JNIEnv *env, jclass thi
     return take_art_string(env, g_nb_take_guard_code);
 }
 
+static jstring JNICALL sk_native_take_web_login(JNIEnv *env, jclass thiz) {
+    (void)thiz;
+    if (!jvm.web_user[0] || !jvm.web_pass[0]) return NULL;
+    char both[sizeof(jvm.web_user) + sizeof(jvm.web_pass)];
+    snprintf(both, sizeof both, "%s\n%s", jvm.web_user, jvm.web_pass);
+    jstring out = (*env)->NewStringUTF(env, both);
+    memset(both, 0, sizeof both);
+    memset(jvm.web_user, 0, sizeof jvm.web_user);
+    memset(jvm.web_pass, 0, sizeof jvm.web_pass);
+    return out;
+}
+
 static void *jvm_thread_main(void *arg) {
     (void)arg;
     snprintf(diag_dir, sizeof diag_dir, "%s/diag", jvm.app_files);
@@ -905,10 +931,6 @@ static void *jvm_thread_main(void *arg) {
 
     // Before JNI_CreateJavaVM so System.getenv sees it. CRED_FILE points FileCredentialStore at our user.home.
     if (jvm.cred_file[0])  setenv("FRENCHPRESS_CRED_FILE",  jvm.cred_file,  1);
-    if (jvm.web_user[0] && jvm.web_pass[0]) {
-        setenv("SK_WEB_USER", jvm.web_user, 1);
-        setenv("SK_WEB_PASS", jvm.web_pass, 1);
-    }
 
     if (jvm.bin_dir[0]) {
         const char *old_path = getenv("PATH");
@@ -937,22 +959,19 @@ static void *jvm_thread_main(void *arg) {
 
     void *jli = dlopen(libjli_path, RTLD_NOW | RTLD_GLOBAL);
     if (!jli) {
-        LOGE("dlopen libjli.so failed: %s", dlerror());
-        art_boot_failed("The Java runtime could not be loaded. Clearing the app's data reinstalls it.");
+        runtime_load_failed("libjli");
         return NULL;
     }
 
     void *jvm_lib = dlopen(libjvm_path, RTLD_NOW | RTLD_GLOBAL);
     if (!jvm_lib) {
-        LOGE("dlopen libjvm.so failed: %s", dlerror());
-        art_boot_failed("The Java runtime could not be loaded. Clearing the app's data reinstalls it.");
+        runtime_load_failed("libjvm");
         return NULL;
     }
 
     JNI_CreateJavaVM_t JNI_CreateJavaVM_p = dlsym(jvm_lib, "JNI_CreateJavaVM");
     if (!JNI_CreateJavaVM_p) {
-        LOGE("dlsym JNI_CreateJavaVM failed: %s", dlerror());
-        art_boot_failed("The Java runtime could not be loaded. Clearing the app's data reinstalls it.");
+        runtime_load_failed("JNI_CreateJavaVM");
         return NULL;
     }
 
@@ -1058,6 +1077,8 @@ static void *jvm_thread_main(void *arg) {
     ADD_OPT("-Dorg.lwjgl.util.NoChecks=true");
     // LWJGL 3.4 prefers mimalloc, whose native library is not shipped.
     ADD_OPT("-Dorg.lwjgl.system.allocator=system");
+    // LWJGL's default names miss on Android 10.
+    ADD_OPT("-Dorg.lwjgl.opengl.libname=libgl4es.so");
     // Misnamed: it only stops froth-foamy loading the native libsteam_api.so (never shipped here); froth still issues its Steam
         // calls and falls back. Always set: frenchpress's shimmed SteamAPI.init() runs regardless and drives login via JavaSteam.
     ADD_OPT("-Dcom.threerings.froth.disable_steam_api=true");
@@ -1073,6 +1094,8 @@ static void *jvm_thread_main(void *arg) {
     // Re-drives getdown's unpack from unpacked.dat instead of relying on the install-time side effect: a wiped sk/rsrc stays empty otherwise.
     ADD_OPT("-Dcheck_unpacked=true");
     ADD_OPT("-Dsilent=launch");
+    // Seconds. Getdown's default waits for the kernel, longer than the updater's stall limit, so no cause was ever reported.
+    ADD_OPT("-Dconnect_timeout=20");
     ADD_OPT("--add-opens=java.base/java.lang=ALL-UNNAMED");
     ADD_OPT("--add-opens=java.base/java.util=ALL-UNNAMED");
     ADD_OPT("--enable-native-access=ALL-UNNAMED");
@@ -1136,8 +1159,8 @@ static void *jvm_thread_main(void *arg) {
     }
     LOGI("JVM thread: JNI_CreateJavaVM OK");
 
-    // Snapshot the environment in Java (frenchpress reads credentials from it) before the C copy is unset, which only keeps
-        // them from natively started processes: Runtime.exec children and mod code can still read the snapshot.
+    // Snapshot the environment in Java (frenchpress reads the token file's path from it) before the C copy is unset, which only
+        // keeps it from natively started processes: Runtime.exec children and mod code can still read the snapshot.
     {
         jclass system_class = (*env)->FindClass(env, "java/lang/System");
         if (system_class) {
@@ -1149,13 +1172,9 @@ static void *jvm_thread_main(void *arg) {
         }
 
         unsetenv("FRENCHPRESS_CRED_FILE");
-        unsetenv("SK_WEB_USER");
-        unsetenv("SK_WEB_PASS");
         unsetenv("SK_LOGIN_HOST");
 
         memset(jvm.cred_file, 0, sizeof(jvm.cred_file));
-        memset(jvm.web_user, 0, sizeof(jvm.web_user));
-        memset(jvm.web_pass, 0, sizeof(jvm.web_pass));
     }
 
     {
@@ -1201,6 +1220,13 @@ static void *jvm_thread_main(void *arg) {
             };
             if ((*env)->RegisterNatives(env, skBoot, combat, 1) != 0) {
                 LOGW("nativeCombatState not in sk-bootstrap.jar; the combat buttons stay on");
+                (*env)->ExceptionClear(env);
+            }
+            JNINativeMethod login[] = {
+                { "nativeTakeWebLogin", "()Ljava/lang/String;", (void *)sk_native_take_web_login },
+            };
+            if ((*env)->RegisterNatives(env, skBoot, login, 1) != 0) {
+                LOGW("nativeTakeWebLogin not in sk-bootstrap.jar; no saved login");
                 (*env)->ExceptionClear(env);
             }
             (*env)->DeleteLocalRef(env, skBoot);
@@ -1488,6 +1514,30 @@ static void glfw_canvas_rect_impl(JNIEnv *env, jclass clazz, jint x, jint y, jin
     if (set_rect) set_rect(x, y, w, h, cw, ch);
 }
 
+// LWJGL's own ndlopen tail-calls dlopen, so the linker sees compiled Java as the caller. Android 10 then opens the library in
+// another namespace: a second gl4es that was never initialized. The call must return here.
+__attribute__((disable_tail_calls))
+static jlong JNICALL lwjgl_dlopen_impl(JNIEnv *env, jclass clazz, jlong filename, jint mode) {
+    (void)env; (void)clazz;
+    return (jlong)(intptr_t)dlopen((const char *)(intptr_t)filename, mode);
+}
+
+static void register_lwjgl_dlopen(JNIEnv *env, jclass glfwClass) {
+    jclass cls = (*env)->FindClass(env, "java/lang/Class");
+    jclass loader_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+    jmethodID get_loader = cls ? (*env)->GetMethodID(env, cls, "getClassLoader", "()Ljava/lang/ClassLoader;") : NULL;
+    jmethodID load = loader_cls ? (*env)->GetMethodID(env, loader_cls, "loadClass",
+                                                      "(Ljava/lang/String;)Ljava/lang/Class;") : NULL;
+    jobject loader = get_loader && load ? (*env)->CallObjectMethod(env, glfwClass, get_loader) : NULL;
+    jstring name = loader ? (*env)->NewStringUTF(env, "org.lwjgl.system.linux.DynamicLinkLoader") : NULL;
+    jclass dl = name ? (*env)->CallObjectMethod(env, loader, load, name) : NULL;
+    JNINativeMethod m[] = { { "ndlopen", "(JI)J", (void *)lwjgl_dlopen_impl } };
+    if (!dl || (*env)->ExceptionCheck(env) || (*env)->RegisterNatives(env, dl, m, 1) != 0) {
+        LOGW("LWJGL keeps its own dlopen; the game crashes at start on Android 10");
+        (*env)->ExceptionClear(env);
+    }
+}
+
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_bootstrap_SkBootstrap_registerGlfwNatives(JNIEnv *env, jclass thiz,
                                                                   jclass glfwClass) {
@@ -1508,6 +1558,7 @@ Java_com_skarm_launcher_bootstrap_SkBootstrap_registerGlfwNatives(JNIEnv *env, j
     } else {
         LOGI("RegisterNatives on SK GLFW OK (%zu methods)", sizeof(m)/sizeof(m[0]));
     }
+    register_lwjgl_dlopen(env, glfwClass);
 }
 
 

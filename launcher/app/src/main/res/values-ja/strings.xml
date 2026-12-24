@@ -90,6 +90,7 @@
     <string name="sidebar_check_updates">アップデートを確認</string>
     <string name="mods_game_running">先にゲームを終了してください: Modが使用中のファイルを変更します。</string>
     <string name="update_download_failed">アップデートをダウンロードできませんでした。接続を確認して再試行してください。</string>
+    <string name="update_no_space">アップデートをインストールする空き容量がありません。空き容量を増やして再試行してください。</string>
     <string name="mods_download_offline">接続が切断されました。接続を確認して再試行してください。</string>
     <string name="update_checking">アップデートを確認中…</string>
     <string name="update_check_failed">アップデートを確認できませんでした。接続を確認して再試行してください。</string>

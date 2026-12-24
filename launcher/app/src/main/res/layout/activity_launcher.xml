@@ -120,8 +120,8 @@
                 android:layout_height="wrap_content"
                 android:text="@string/app_name"
                 android:textColor="#FFFFFF"
-                android:textSize="32sp"
-                android:textStyle="bold" />
+                android:fontFamily="@font/unbounded_medium"
+                android:textSize="25sp" />
 
             <TextView
                 android:id="@+id/subtitle"
@@ -363,8 +363,8 @@
                 android:layout_height="wrap_content"
                 android:text="@string/sidebar_settings_title"
                 android:textColor="#FFFFFF"
-                android:textSize="20sp"
-                android:textStyle="bold"
+                android:fontFamily="@font/unbounded_medium"
+                android:textSize="17sp"
                 android:layout_marginBottom="24dp" />
 
             <!-- Graphics Settings Button: the editor, opened on its Settings page -->

@@ -3,6 +3,7 @@
 Durable facts and gotchas that the code, README and CHANGELOG do not carry. Conclusions only; update in the same pass as the change.
 
 ## Shared pieces (also used by SKapsule-iOS)
+- Licences: this app is PolyForm Noncommercial; bootstrap, frenchpress and skgfx are MPL-2.0 because the GPL-3.0 iOS app ships them too (never add MPL Exhibit B). Names, logo and icons are all rights reserved.
 - `external/bootstrap`, `external/frenchpress`, `external/skgfx` are forks shared with SKapsule-iOS. Commit once on the fork's `main`, then point both apps at that commit. Keep the layout share fixtures identical in both apps (`src/test/resources/` here, `Natives/Tests/fixtures/` there).
 - The Android frenchpress jar is gitignored: run `build-frenchpress-android.sh`, then `stage-launcher-assets.sh`, before Gradle.
 - `build-cacio-android.sh` reuses stale ignored `external/caciocavallo17/*/target` classes. Delete the `target` dirs and build with a JDK 25 `CACIO_JAVA_HOME`, or CTCToolkit gets "Unresolved compilation problems" and every launch dies with `-javaagent failed`.
@@ -23,10 +24,10 @@ Durable facts and gotchas that the code, README and CHANGELOG do not carry. Conc
 - The game's own `com.threerings.discord.DiscordClient` loads `discord_partner_sdk` in a static initialiser; the missing native library is an `Error`, which the game does not catch. `SkClassLoader` rewrites its constructors to throw `RuntimeException` (`PlaceInstrumenter.failConstructors`), which the game catches and logs. If it returns, check `[SkBootstrap] discord:` log lines.
 
 ## Touch layout share (as of 2026-11-26)
-- Format `{format:"skapsule-controls", version:1, name, globalOpacity, actionBarVisible, nodes:[{id,xPercent,yPercent,scale,visible,floating?}]}`. Only the arrangement travels; control type, codes and labels always come from the app's own nodes.
+- Format `{format:"skapsule-controls", version:1, name, globalOpacity, actionBarVisible, nodes:[{id,xPercent,yPercent,scale,visible,autoRotate?,fixedBase?,aimOnly?}]}`. Control type, codes and labels always come from the app's own nodes. `floating` in old files is ignored (its old default was false for both sticks, so the key was not reused).
 - Imports are untrusted: 64 KB, 64 nodes, finite numbers clamped, duplicate known id refused, unknown ids ignored, any structural error refuses the whole file.
 - Code: `touch/TouchLayoutShare.kt`, `TouchLayoutPresets.kt` (a file in `filesDir`, read fresh because the launcher and `:game` are separate processes), `LayoutLibraryController.kt`. Change the format on both apps together; `testDebugUnitTest` guards it.
-- The Layouts strings are English copies in every `values-*` until translated. In-game Layouts and floating sticks were verified by compile and unit tests only.
+- The Layouts strings are English copies in every `values-*` until translated. In-game Layouts was verified by compile and unit tests only.
 
 ## Game cursor (as of 2026-11-26)
 - "Show mouse cursor" draws the game's own cursor art: the bootstrap `GLFW.java` shim captures `glfwCreateCursor`/`glfwSetCursor` images and calls `nativeSetCursor` (`sklauncher.c` -> `NativeBridge.onCursorImage` -> `GameActivity`). The emulator has no full game, so this is untested in-game on Android.
@@ -68,7 +69,7 @@ Durable facts and gotchas that the code, README and CHANGELOG do not carry. Conc
 - Verified on the AVD (Home, Mods, Web Tools, boot overlay). Tilt response and frame cost were not measured on a phone.
 
 ## Graphics baseline work (as of 2026-12-17)
-- Test setup: `render_quality=HIGH`, `compatibility_mode=false` in the game prefs (`files/home/.userPrefs/.java/.userPrefs/projectx/prefs.xml`, edit with `run-as` via `/data/local/tmp`), skgfx Shader effects OFF (`fx=false` in `files/gfx_settings.properties`; it confounds the picture), `debug.gl4es.trace 1` for GL/shader errors. The emulator keeps a Steam token: choose Steam, Launch, tap a character card outside the stick zones.
+- Test setup: `render_quality=HIGH`, `compatibility_mode=false` in the game prefs (`files/home/.userPrefs/.java/.userPrefs/projectx/prefs.xml`, edit with `run-as` via `/data/local/tmp`), skgfx Shader effects OFF (`fx=false` in `files/gfx_settings.properties`; it confounds the picture), `debug.gl4es.trace 1` for GL/shader errors. With a saved Steam token: choose Steam, Launch, tap a character card outside the stick zones.
 - Compat mode in the desktop client (re-read from the 2026-12-17 jar): ON = `ShaderStateConfig.Enabled` returns false (no GLSL materials, fixed function only), no fixed-function-to-GLSL emulation, `MaterialConfig.Original` picks different techniques, render effects forced off. OFF = every material runs the 19 GLSL 1.10 shaders in `rsrc/shader` (gl_* builtins, `boneMatrices[31]` skinning, wave and refract) plus generated fixed-function vertex shaders, so gl4es's shader translation and uniform limits are what draw the world.
 - In-game teleports (`/help go`): alchemy arcade auction bazaar bechamel garrison guildhall haven hoh lab punch readyroom sybil townsquare training vise. Chat from the app: keyboard button, `adb shell input text`, Enter, then hide the IME.
 - Strafe goes out as R3 (button 10) and key C (67): the game binds Strafe to both (`Command.STRAFE`).
@@ -101,3 +102,32 @@ Durable facts and gotchas that the code, README and CHANGELOG do not carry. Conc
 
 ## Live events request (as of 2026-12-20)
 - `/server-list/` answers HTTP 200 with body `500` unless the User-Agent is KnightLauncher's exact Chrome 23 string AND `machineId` is a name-based (v3, MD5) UUID. Ours is random per install (`machine_id` pref, `nameUUIDFromBytes` of 16 random bytes), never derived from the device. The same on iOS and SKradle. Only that request sends the UA; `/player-count/` takes any. `NewsFeedTest` pins the id shape and UA. It also answers `500` to an IP that has not called `GET /status/` first (checked through fresh proxy IPs: list 500 until /status/, then 200, even for a new id; `/player-count/` does not unlock it). KL does this at start, so every fetch greets `/status/` first and ignores the answer. A failed or non-feed answer is logged.
+
+## Stick options and map button (as of 2026-12-23)
+- `fixedBase` null means the stick's default (right fixed, left floating). `TouchControlManager.addMissing` fills it on load and raises a right stick still at 1.10 to 1.30; no `DEFAULT_LAYOUT_VERSION` bump, which would reset saved layouts. iOS `+addMissingTo:` matches.
+- A fixed stick's view is 1.25x its circle (forgiving touch). Aim-only never touches RT, so lifting the aim thumb cannot cancel the Attack button's charge.
+- `btn_map` is GLFW 66 (B, `Command.TOGGLE_MAP`), at (0.95, 0.20) to clear the standalone editor's Done button.
+- Charge pulses (0.4 s, then every 0.22 s) are not the weapon's real charge time, which varies. Not felt on a real device.
+
+## Sentry fixes (as of 2026-12-23, unreleased)
+- Android 10 start-up crash (SKAPSULE-8, `libGLX.so.0` UnsatisfiedLinkError): LWJGL's `ndlopen` tail-calls `dlopen`, so the linker sees compiled Java as the caller and Android 10 uses the anonymous namespace: the default names miss, and naming `libgl4es.so` alone loads a second, uninitialized gl4es (SIGSEGV in `glGetError`). `sklauncher.c` replaces that native with `lwjgl_dlopen_impl`, which must not tail-call either. Checked on an API 29 emulator (3.1.2 crashes, this reaches the logon screen); not on a real phone.
+- Updater download failures (no network or disk) are not reported; the first boot-watchdog stall is reported only if the player exits.
+- Stale installs (SKAPSULE-8 and F): the CDN drops old version directories, so they answer 403. Getdown reads 403 as "proxy needed" and waits on a dialog headless never shows. `HeadlessGetdown.detectProxy` returns true and `requestProxyInfo` fails. Test: push the current `getdown.txt`, `digest.txt`, `digest2.txt` with the version line set old and both digest lines rehashed; it updates and reaches the logon screen. With no `digest2.txt`, getdown cannot recover, so `SkInstaller` refetches the manifest (same on iOS).
+- Storage-full update errors are shown, not reported (`CrashReporting.isOutOfStorage`).
+
+- "Files are damaged" 0.2 s after launch (SKAPSULE-8): `onResume` re-enabled Launch while `ensureRuntime` was still unpacking, on every fresh install or app update. `ensureRuntime` must leave it disabled on every path until the install ends.
+- SKAPSULE-C counted time in the background as a stall; the boot watchdog only counts while the activity is started (iOS: paused between background and foreground, and while the sign-in is up).
+
+## Sharp HUD and effects (as of 2026-12-24)
+- The HUD layer starts at a `glOrtho` as wide as the window, so the size the game was told must equal the real surface, or the HUD stays in the scene. `skgfx_present` runs the effects only over a frame whose HUD start was found (`ui_active`, or already done in the scene); otherwise occlusion is drawn over the game's windows. The world's projection is sampled only before the HUD start, or the HUD's 3D pictures replace it and the effects flicker. Checked in Haven in the iOS simulator; on Android only at the logon screen.
+- Title font: `res/font/unbounded_medium.ttf` (static 500 cut of Unbounded, OFL-1.1, licence in its name table), on page titles only; no `textStyle="bold"` (it would be faked). The same file is in SKapsule-iOS, SKradle and SKapsule-NX.
+
+## Headless getdown dead ends (as of 2026-12-24)
+- `SkBootstrap` runs getdown a second time when the failure says "timed out"; any other failure is final.
+- Getdown's proxy paths never call fail or exit, so headless waited out the stall limit. The shared `HeadlessGetdown.detectProxy` never gives up (403, or the 5 s probe missing) and `requestProxyInfo` fails. Offline, an installed game still launches and a fresh one fails with `m.init_error`.
+- Offline Steam QR retries wait 2 s times the attempt number (about 30 s in all).
+
+## What mods can read (as of 2026-12-23)
+- Code mods run inside the game's JVM: nothing the game holds or can read is safe from a deliberate one; hiding only stops casual reads. The saved web password reaches `SkBootstrap` once through `nativeTakeWebLogin`, never the environment or argv. The Steam token file and its key are still readable.
+- Steam: the token is saved as soon as the user approves, `logOnAgain` retries a cut-off logon, and `getAuthSessionTicket` reopens a dropped connection with the stored token (reconnect checked once in the iOS simulator by forcing `client.disconnect()`; not with a real network change).
+- Test a web login: `adb root`, then `am start -n com.skarm.launcher/.GameActivity` with `--es com.skarm.launcher.LOGIN_MODE Web`, `.WEB_USER`, `.WEB_PASS`; expect `main(2 args)`.

@@ -7,8 +7,8 @@ import org.json.JSONObject
 /**
  * What is worth sharing between devices: each control's position, size and visibility, plus global opacity and "Show
  * Combat Buttons". Left out: `renderScale` (per-device performance) and `controlsEnabled` (a switch, not an arrangement),
- * and everything that decides what a control does (type, codes, label, flags), which always comes from the app's own
- * node definitions.
+ * and everything that decides what a control sends (type, codes, label), which always comes from the app's own node
+ * definitions. The stick options (auto rotate, fixed, aim only) do travel; aim only stops the right stick attacking.
  */
 class SharedLayout(
     val name: String,
@@ -22,6 +22,8 @@ class SharedLayout(
         val scale: Float,
         val visible: Boolean,
         val autoRotate: Boolean = true,
+        val fixedBase: Boolean? = null,
+        val aimOnly: Boolean = false,
     )
 }
 
@@ -57,7 +59,11 @@ object TouchLayoutShare {
         globalOpacity = layout.globalOpacity,
         actionBarVisible = layout.actionBarVisible,
         nodes = layout.nodes.associate {
-            it.id to SharedLayout.NodeState(it.xPercent, it.yPercent, it.scale, it.visible, it.autoRotate)
+            it.id to SharedLayout.NodeState(
+                it.xPercent, it.yPercent, it.scale, it.visible, it.autoRotate,
+                fixedBase = if (it.type == ControlType.BUTTON) null else it.isFixed,
+                aimOnly = it.aimOnly,
+            )
         },
     )
 
@@ -79,6 +85,8 @@ object TouchLayoutShare {
                             put("scale", n.scale.toDouble())
                             put("visible", n.visible)
                             put("autoRotate", n.autoRotate)
+                            n.fixedBase?.let { put("fixedBase", it) }
+                            if (n.aimOnly) put("aimOnly", true)
                         },
                     )
                 }
@@ -112,6 +120,8 @@ object TouchLayoutShare {
                         .coerceIn(TouchControlManager.MIN_NODE_SCALE, TouchControlManager.MAX_NODE_SCALE),
                     visible = o.opt("visible") as? Boolean ?: throw invalid("node $i has no visibility"),
                     autoRotate = o.opt("autoRotate") as? Boolean ?: true,
+                    fixedBase = o.opt("fixedBase") as? Boolean,
+                    aimOnly = o.opt("aimOnly") as? Boolean ?: false,
                 )
                 // An unknown id (a newer control) is skipped; a repeat of a known one means the file is inconsistent and is refused.
                 if (id !in known) continue
@@ -143,6 +153,8 @@ object TouchLayoutShare {
                 scale = s.scale,
                 visible = s.visible,
                 holdFacing = !s.autoRotate,
+                fixedBase = s.fixedBase ?: canonical.fixedBase,
+                aimOnly = s.aimOnly,
             )
         }.toMutableList()
         return TouchLayoutData(

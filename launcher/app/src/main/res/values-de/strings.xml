@@ -90,6 +90,7 @@
     <string name="sidebar_check_updates">Nach Updates suchen</string>
     <string name="mods_game_running">Schließe zuerst das Spiel: Mods ändern geöffnete Dateien.</string>
     <string name="update_download_failed">Update konnte nicht heruntergeladen werden. Verbindung prüfen und erneut versuchen.</string>
+    <string name="update_no_space">Nicht genug freier Speicher für das Update. Gib Speicherplatz frei und versuche es erneut.</string>
     <string name="mods_download_offline">Verbindung unterbrochen. Verbindung prüfen und erneut versuchen.</string>
     <string name="update_checking">Nach Updates suchen…</string>
     <string name="update_check_failed">Suche nach Updates fehlgeschlagen. Verbindung prüfen und erneut versuchen.</string>

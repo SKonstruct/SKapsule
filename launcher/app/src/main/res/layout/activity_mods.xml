@@ -40,8 +40,8 @@
                 android:maxLines="1"
                 android:text="@string/mods_title"
                 android:textColor="@color/brand_text"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:fontFamily="@font/unbounded_medium"
+                android:textSize="17sp" />
 
             <TextView
                 android:id="@+id/mods_subtitle"

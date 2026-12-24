@@ -30,6 +30,11 @@ internal object ControlGlyphs {
             "M2 6 L15 6 L15 3.5 L22 7.5 L15 11.5 L15 9 L2 9 Z M22 15 L9 15 L9 12.5 L2 16.5 L9 20.5 L9 18 L22 18 Z",
             COLOR_NEUTRAL,
         ),
+        // Folded map.
+        "btn_map" to Glyph(
+            "M3 5.5 L8.6 3 L8.6 18.5 L3 21 Z M9.4 3 L14.6 5.5 L14.6 21 L9.4 18.5 Z M15.4 5.5 L21 3 L21 18.5 L15.4 21 Z",
+            COLOR_NEUTRAL,
+        ),
         // Shield.
         "btn_defend" to Glyph(
             "M12 2 L20 5 L20 11 C20 16.5 16.5 20.5 12 22 C7.5 20.5 4 16.5 4 11 L4 5 Z",

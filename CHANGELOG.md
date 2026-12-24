@@ -3,6 +3,42 @@
 Notable changes per release. Versions are the git tags the APKs are built from
 (`vX.Y.Z` → `skapsule-vX.Y.Z.apk`).
 
+## 3.1.3
+
+### Added
+
+- **Map button**: opens and closes the game's map, top right. Like the other combat buttons it shows in a level.
+- **Floating or fixed sticks**: in the controls editor, tap a stick and switch **Floating** on or off.
+- **Right stick can aim only**: tap it in the editor and turn **Attack when held** off; the stick then only turns your knight, and you attack with the Attack button.
+
+### Changed
+
+- **New licence**: SKapsule's own code is now under PolyForm Noncommercial 1.0.0 (it was MIT), and the shared bootstrap,
+  Steam sign-in and graphics libraries are under MPL-2.0. Earlier releases stay MIT.
+- **The right stick is now fixed by default, and larger**: it shows as a plain circle that stays put. A size you set yourself is kept.
+- **Titles use the SKonstruct typeface**, as on the website.
+- **Charged attacks can be felt**: holding the right stick in a level pulses once it has been held a moment, and clicks when you let go.
+- **Your saved password is better hidden**: it no longer sits in the game's environment. Code mods still run inside the game, so only install ones you trust.
+
+### Fixed
+
+- **"The game's files are damaged" right after installing or updating the app**: Launch could be tapped while the app was still unpacking. It now waits until that is done.
+- **A slow or missing connection no longer hangs the updater**: a downloaded game still starts, and a download that times out is tried once more.
+- **Steam sign-in shows a new code after a dropped connection** instead of giving up.
+- **An approved Steam sign-in survives a dropped connection**, so you do not have to scan again.
+- **Logging back in after Steam's connection drops** no longer needs a restart.
+- **Rotating the phone during an app update** no longer loses the install prompt.
+- **An out-of-date game updates again** instead of stopping with "The game's updater stopped responding".
+- **Resetting or removing mods on an out-of-date game** now says to launch the game once to update it.
+- **A full phone during an app update** now says there is not enough storage.
+- **Steam sign-in**: the sign-in screen can no longer come back over the game after a reconnect, and a damaged saved key no longer blocks signing in for good.
+- **Fixed a start-up crash on Android 10.**
+- **Sharp HUD with shader effects**: the world no longer shows through the game's windows, and the effects no longer flicker on and off.
+- **Copy and paste in game no longer crashes.**
+- **Stuck updates give up sooner on a dead connection.**
+- **A damaged Java runtime is reinstalled on the next launch.**
+- **Fixed crashes when an app update or mod change was started twice.**
+- **A slow first boot no longer counts as a failure**, and neither does leaving the app while the game starts.
 
 ## 3.1.2
 

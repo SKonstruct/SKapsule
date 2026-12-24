@@ -51,4 +51,38 @@ class LayoutMigrationTest {
         assertTrue(reset.nodes.first { it.type == ControlType.JOYSTICK_LEFT }.autoRotate)
         assertEquals(TouchControlManager.createDefaultLayout().nodes.map { it.id }, reset.nodes.map { it.id })
     }
+
+    @Test
+    fun aSaveFromBeforeTheStickOptionsGetsThemWithoutMovingAnything() {
+        val nodes = TouchControlManager.createDefaultLayout().nodes.filter { it.id != "btn_map" }.toMutableList()
+        nodes.filter { it.type != ControlType.BUTTON }.forEach {
+            it.fixedBase = null
+            it.scale = 1.10f
+            it.xPercent = 0.3f
+        }
+
+        TouchControlManager.addMissing(nodes)
+
+        val left = nodes.first { it.id == "joy_move" }
+        val right = nodes.first { it.id == "joy_face" }
+        assertFalse(left.isFixed)
+        assertTrue(right.isFixed)
+        assertEquals(1.10f, left.scale, 0f)
+        assertEquals(1.30f, right.scale, 0f)
+        assertEquals(0.3f, right.xPercent, 0f)
+        assertEquals(TouchControlManager.KEY_B, nodes.single { it.id == "btn_map" }.keyCode)
+    }
+
+    @Test
+    fun aRightStickSizeThePlayerChoseStays() {
+        val nodes = TouchControlManager.createDefaultLayout().nodes
+        nodes.first { it.id == "joy_face" }.apply {
+            fixedBase = null
+            scale = 1.6f
+        }
+
+        TouchControlManager.addMissing(nodes)
+
+        assertEquals(1.6f, nodes.first { it.id == "joy_face" }.scale, 0f)
+    }
 }

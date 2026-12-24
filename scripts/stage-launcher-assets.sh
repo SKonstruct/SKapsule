@@ -6,10 +6,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 LAUNCHER="$REPO_ROOT/launcher/app/src/main"
 
+MISSING=0
+
 stage() {
     local src="$1" dst="$2"
     if [[ ! -f "$src" ]]; then
         echo "  MISS: $src" >&2
+        MISSING=$((MISSING + 1))
         return 1
     fi
     mkdir -p "$(dirname "$dst")"
@@ -52,4 +55,9 @@ stage "$REPO_ROOT/out/frenchpress/frenchpress.jar" \
     echo "  (run ./scripts/build-frenchpress-android.sh first)"
 
 echo
+# A release with a payload missing builds fine and fails on the player's phone.
+if [[ -n "${CI:-}" && $MISSING -gt 0 ]]; then
+    echo "$MISSING file(s) missing" >&2
+    exit 1
+fi
 echo "done."

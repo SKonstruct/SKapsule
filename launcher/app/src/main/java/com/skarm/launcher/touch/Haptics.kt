@@ -24,6 +24,15 @@ object Haptics {
         if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.GESTURE_START else HapticFeedbackConstants.KEYBOARD_TAP,
     )
 
+    fun charged(view: View) = perform(view, HapticFeedbackConstants.LONG_PRESS)
+
+    fun chargeTick(view: View) = perform(view, HapticFeedbackConstants.CLOCK_TICK)
+
+    fun fire(view: View) = perform(
+        view,
+        if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK,
+    )
+
     private fun perform(view: View, kind: Int) {
         if (enabled) view.performHapticFeedback(kind)
     }

@@ -185,7 +185,7 @@ class TouchLayoutShareTest {
 
     @Test
     fun aFileFromBeforeFloatingWasRemovedStillImports() {
-        // Both sticks always float now; an older file may still carry the flag, with any value, and it is ignored.
+        // The old `floating` key (false by default for both sticks) is ignored, so it cannot fix the left stick in place.
         val text = valid().put(
             "nodes",
             JSONArray(
@@ -195,7 +195,28 @@ class TouchLayoutShareTest {
         ).toString()
         val applied = TouchLayoutShare.applyTo(TouchLayoutShare.parse(text), TouchControlManager.createDefaultLayout())
         assertEquals(0.1f, applied.nodes.first { it.id == "joy_move" }.xPercent, 1e-6f)
+        assertFalse(applied.nodes.first { it.id == "joy_move" }.isFixed)
         assertFalse("floating is no longer written", TouchLayoutShare.toJson(TouchLayoutShare.capture(applied, "x")).contains("floating"))
+    }
+
+    @Test
+    fun theStickOptionsTravelWithTheFileAndDefaultByStickWhenAbsent() {
+        val old = TouchLayoutShare.applyTo(TouchLayoutShare.parse(valid().toString()), TouchControlManager.createDefaultLayout())
+        assertFalse(old.nodes.first { it.id == "joy_move" }.isFixed)
+        assertTrue(old.nodes.first { it.id == "joy_face" }.isFixed)
+        assertFalse(old.nodes.first { it.id == "joy_face" }.aimOnly)
+
+        val layout = TouchControlManager.createDefaultLayout()
+        layout.nodes.first { it.id == "joy_move" }.fixedBase = true
+        layout.nodes.first { it.id == "joy_face" }.apply {
+            fixedBase = false
+            aimOnly = true
+        }
+        val json = TouchLayoutShare.toJson(TouchLayoutShare.capture(layout, "x"))
+        val applied = TouchLayoutShare.applyTo(TouchLayoutShare.parse(json), TouchControlManager.createDefaultLayout())
+        assertTrue(applied.nodes.first { it.id == "joy_move" }.isFixed)
+        assertFalse(applied.nodes.first { it.id == "joy_face" }.isFixed)
+        assertTrue(applied.nodes.first { it.id == "joy_face" }.aimOnly)
     }
 
     @Test

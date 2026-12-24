@@ -90,6 +90,7 @@
     <string name="sidebar_check_updates">Otsi värskendusi</string>
     <string name="mods_game_running">Sulge esmalt mäng: modid muudavad faile, mis on parajasti avatud.</string>
     <string name="update_download_failed">Värskendust ei õnnestunud alla laadida. Kontrolli ühendust ja proovi uuesti.</string>
+    <string name="update_no_space">Värskenduse installimiseks pole piisavalt vaba ruumi. Vabasta ruumi ja proovi uuesti.</string>
     <string name="mods_download_offline">Ühendus katkes. Kontrolli ühendust ja proovi uuesti.</string>
     <string name="update_checking">Värskenduste otsimine…</string>
     <string name="update_check_failed">Värskendusi ei õnnestunud kontrollida. Kontrolli ühendust ja proovi uuesti.</string>
