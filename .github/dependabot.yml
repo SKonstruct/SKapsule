@@ -5,6 +5,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: saturday
+      time: "04:30" # UTC
     groups:
       actions:
         patterns: ["*"]
@@ -15,6 +17,8 @@ updates:
     directory: /launcher
     schedule:
       interval: weekly
+      day: saturday
+      time: "04:30" # UTC
     groups:
       minor-and-patch:
         update-types: [minor, patch]
