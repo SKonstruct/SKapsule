@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">シャープ化: %1$d%%</string>
     <string name="gfx_sharp_hud">シャープHUD</string>
     <string name="gfx_unlock_low_res">低い解像度を解放</string>
-    <string name="gfx_shader_effects">シェーダー効果 (実験的機能)</string>
+    <string name="gfx_shader_effects">シェーダー効果</string>
+    <string name="gfx_fx_quality">シェーダー品質: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>低</item>
+        <item>中</item>
+        <item>高</item>
+        <item>最高</item>
+    </string-array>
     <string name="pref_event_effects">イベントエフェクト</string>
     <string name="battery_saver_note">バッテリーセーバーがオンの間は、シェーダー効果、イベントエフェクト、触覚フィードバックがオフになります</string>
     <string name="event_music_volume">イベント音楽: %1$d%%</string>
@@ -65,7 +72,7 @@
     <string name="sidebar_github">GitHub</string>
     <string name="sidebar_settings_title">設定</string>
     <string name="runtime_reinstall_hint">修復するにはSKapsuleを再インストールしてください。</string>
-    <string name="launching">起動中...</string>
+    <string name="launching">起動中…</string>
     <string name="progress_starting_download">ダウンロードを開始中…</string>
     <string name="progress_starting_apply">適用を開始中…</string>
     <string name="runtime_setup_failed">ランタイムのセットアップに失敗しました: %1$s%2$s</string>
@@ -143,7 +150,7 @@
     <string name="logout_confirm_message">Steamからサインアウトしますか？保存されたセッションが消去されます。</string>
     <string name="logout_confirm_yes">サインアウト</string>
     <string name="pref_avoid_edges">画面端を避ける</string>
-    <string name="subtitle_player_count">約%1$d人の仲間と共に戦いましょう！</string>
+    <string name="subtitle_player_count">約%1$d人の他のSpiral Knightsと共に戦いましょう！</string>
     <string name="player_count_title">オンライン人数</string>
     <string name="player_count_breakdown">これはSteam経由のオンラインプレイヤー数に基づく推定値であり、スタンドアロンプレイヤーを考慮して1.4倍しています。\n\n本番サーバー: Steam %1$d人、推定 %2$d人\nテストサーバー: Steam %3$d人、推定 %4$d人</string>
     <string name="news_duration_days">%1$d日</string>
@@ -223,34 +230,34 @@
     <string name="web_title">ウェブツール</string>
 
     <!-- Mods page -->
-    <string name="sidebar_mods">MOD</string>
-    <string name="mods_title">MOD</string>
+    <string name="sidebar_mods">Mod</string>
+    <string name="mods_title">Mod</string>
     <string name="mods_back">戻る</string>
-    <string name="mods_add">MODを追加</string>
+    <string name="mods_add">Modを追加</string>
     <string name="mods_subtitle">%2$d 件中 %1$d 件を表示 · オン %3$d 件</string>
-    <string name="mods_search_hint">MODを検索</string>
+    <string name="mods_search_hint">Modを検索</string>
     <string name="mods_status_all">すべて</string>
     <string name="mods_status_enabled">オン</string>
     <string name="mods_status_disabled">オフ</string>
     <string name="mods_status_warnings">警告</string>
     <string name="mods_type_all">すべての種類</string>
-    <string name="mods_tag_modpack">モッドパック</string>
+    <string name="mods_tag_modpack">Modパック</string>
     <string name="mods_tag_code">コード</string>
     <string name="mods_tag_textures">テクスチャ</string>
     <string name="mods_tag_audio">音声</string>
     <string name="mods_tag_text">テキスト</string>
     <string name="mods_tag_resources">ゲームファイル</string>
     <string name="mods_filter_count">%1$s (%2$d)</string>
-    <string name="mods_empty_title">MODはまだありません</string>
-    <string name="mods_empty_text">MODファイルを追加するか、上のSirDank\'s Modpackをインストールしてください。</string>
-    <string name="mods_no_match_title">該当するMODがありません</string>
+    <string name="mods_empty_title">Modはまだありません</string>
+    <string name="mods_empty_text">Modファイルを追加するか、上のSirDank\'s Modpackをインストールしてください。</string>
+    <string name="mods_no_match_title">該当するModがありません</string>
     <string name="mods_no_match_text">検索またはフィルターを変更してください。</string>
     <string name="mods_clear_filters">フィルターを解除</string>
-    <string name="mods_state_damaged">MOD設定ファイルが壊れているため、スイッチ、プリセット、順序を読み込めません。何も変更していません。</string>
-    <string name="mods_state_reset">MOD設定をリセット</string>
-    <string name="mods_state_reset_title">MOD設定をリセットしますか？</string>
-    <string name="mods_state_reset_message">すべてのMODが再びオンになり、プリセットと順序は消去されます。MODファイルは残ります。</string>
-    <string name="mods_folder_error">MODフォルダーを読み込めません: %1$s</string>
+    <string name="mods_state_damaged">Mod設定ファイルが壊れているため、スイッチ、プリセット、順序を読み込めません。何も変更していません。</string>
+    <string name="mods_state_reset">Mod設定をリセット</string>
+    <string name="mods_state_reset_title">Mod設定をリセットしますか？</string>
+    <string name="mods_state_reset_message">すべてのModが再びオンになり、プリセットと順序は消去されます。Modファイルは残ります。</string>
+    <string name="mods_folder_error">Modフォルダーを読み込めません: %1$s</string>
     <string name="mods_pack_title">SirDank\'s Modpack</string>
     <string name="mods_pack_checking">確認中…</string>
     <string name="mods_pack_not_installed">未インストール</string>
@@ -262,7 +269,7 @@
     <string name="mods_pack_retry">再試行</string>
     <string name="mods_pack_cancel">キャンセル</string>
     <string name="mods_pack_progress">ファイル %1$d / %2$d</string>
-    <string name="mods_pack_listing">モッドパックの一覧を読み込み中…</string>
+    <string name="mods_pack_listing">Modパックの一覧を読み込み中…</string>
     <string name="mods_pack_report_title">SirDank\'s Modpack</string>
     <string name="mods_pack_report_done">ダウンロード %1$d 件、最新 %2$d 件、削除 %3$d 件。</string>
     <string name="mods_pack_report_cancelled">停止しました。何も削除していません。</string>
@@ -270,7 +277,7 @@
     <string name="mods_pack_limited">GitHubがこの接続からのリクエストを制限しています。1時間後にもう一度お試しください。</string>
     <string name="mods_row_version">v%1$s</string>
     <string name="mods_row_author">作者: %1$s</string>
-    <string name="mods_row_parts">MOD %1$d 件を内包</string>
+    <string name="mods_row_parts">Mod %1$d 件を内包</string>
     <string name="mods_row_unusable">このファイルは使用できません</string>
     <string name="mods_row_switch">%1$sのオン/オフ</string>
     <string name="mods_warn_incompatible">ゲームバージョン %1$s 用</string>
@@ -285,12 +292,12 @@
     <string name="mods_bulk_enable">オンにする</string>
     <string name="mods_bulk_disable">オフにする</string>
     <string name="mods_bulk_remove">削除</string>
-    <string name="mods_remove_title">MOD %1$d 件を削除しますか？</string>
-    <string name="mods_remove_message">ファイルはMODフォルダーから削除されます。SirDank\'s ModpackのMODは次回の更新で戻ります。</string>
+    <string name="mods_remove_title">Mod %1$d 件を削除しますか？</string>
+    <string name="mods_remove_message">ファイルはModフォルダーから削除されます。SirDank\'s ModpackのModは次回の更新で戻ります。</string>
     <string name="mods_remove_confirm">削除</string>
     <string name="mods_remove_failed">%1$s を削除できませんでした</string>
     <string name="mods_order_auto">自動で並べ替え</string>
-    <string name="mods_order_manual_hint">同じファイルを変更する場合は下のMODが優先されます。移動するにはフィルターを解除してください。</string>
+    <string name="mods_order_manual_hint">同じファイルを変更する場合は下のModが優先されます。移動するにはフィルターを解除してください。</string>
     <string name="mods_move_up">上へ</string>
     <string name="mods_move_down">下へ</string>
     <string name="mods_preset_label">プリセット: %1$s</string>
@@ -301,30 +308,30 @@
     <string name="mods_preset_delete">プリセットを削除</string>
     <string name="mods_preset_save_title">プリセットとして保存</string>
     <string name="mods_preset_rename_title">プリセット名を変更</string>
-    <string name="mods_preset_explain">プリセットはオンのMODを記憶します。後で選ぶと、そのMODの状態に戻せます。</string>
+    <string name="mods_preset_explain">プリセットはオンのModを記憶します。後で選ぶと、そのModの状態に戻せます。</string>
     <string name="mods_preset_name_hint">プリセット名</string>
     <string name="mods_preset_replaces">同じ名前のプリセットがあります。保存すると置き換えます。</string>
     <string name="mods_preset_unavailable">この名前は使えません。</string>
     <string name="mods_preset_save_button">保存</string>
     <string name="mods_preset_rename_button">名前を変更</string>
     <string name="mods_preset_delete_title">プリセット「%1$s」を削除しますか？</string>
-    <string name="mods_preset_delete_message">MODはそのままです。</string>
+    <string name="mods_preset_delete_message">Modはそのままです。</string>
     <string name="mods_preset_delete_button">削除</string>
     <string name="mods_added_one">%1$s を追加しました</string>
-    <string name="mods_added_many">MOD %1$d 件を追加しました</string>
+    <string name="mods_added_many">Mod %1$d 件を追加しました</string>
     <string name="mods_added_renamed">名前が使用済みのため、%1$s を %2$s として追加しました。</string>
     <string name="mods_refused_title">追加されなかったファイルがあります</string>
     <string name="mods_refused_line">%1$s: %2$s</string>
     <string name="mods_refuse_not_mod">.zip、.jar、.modpackファイルではありません</string>
     <string name="mods_refuse_hidden">ドットで始まる名前は非表示になり、無視されます</string>
-    <string name="mods_refuse_bad_name">この名前はMODのファイル名として使えません</string>
+    <string name="mods_refuse_bad_name">この名前はModのファイル名として使えません</string>
     <string name="mods_refuse_too_large">大きすぎます（1 GiB超）</string>
-    <string name="mods_refuse_not_usable">使用できるMODではありません</string>
-    <string name="mods_refuse_empty_modpack">読み込めるMODがないモッドパックです</string>
-    <string name="mods_refuse_no_files">MODが変更できるファイルがありません</string>
+    <string name="mods_refuse_not_usable">使用できるModではありません</string>
+    <string name="mods_refuse_empty_modpack">読み込めるModがないModパックです</string>
+    <string name="mods_refuse_no_files">Modが変更できるファイルがありません</string>
     <string name="mods_refuse_unreadable">読み込めません</string>
     <string name="mods_refuse_copy">コピーできませんでした</string>
-    <string name="mods_refuse_too_many">この名前のMODが多すぎます</string>
+    <string name="mods_refuse_too_many">この名前のModが多すぎます</string>
     <string name="sidebar_silverweave">Silverweave [BETA]</string>
     <string name="silverweave_needs_game">先にゲームを一度起動してください。Silverweaveはそのファイルを使用します。</string>
     <string name="silverweave_checking">Silverweaveを確認中…</string>

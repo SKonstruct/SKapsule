@@ -24,6 +24,16 @@ class GfxSettingsTest {
     }
 
     @Test
+    fun theShaderQualityStartsLowAndStaysInRange() {
+        assertEquals(1, GfxSettings.fxQuality(null as String?))
+        assertEquals(1, GfxSettings.fxQuality("ultra"))
+        assertEquals(0, GfxSettings.fxQuality("0"))
+        assertEquals(2, GfxSettings.fxQuality("2"))
+        assertEquals(3, GfxSettings.fxQuality("9"))
+        assertEquals(0, GfxSettings.fxQuality("-1"))
+    }
+
+    @Test
     fun sharpHudDoesNothingAtFullResolution() {
         assertFalse(GfxSettings.sharpHudApplies(1.0f))
         assertFalse(GfxSettings.usesOffscreen(1.0f, 0, true))

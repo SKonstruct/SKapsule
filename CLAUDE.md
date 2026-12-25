@@ -175,8 +175,8 @@ list the user-visible effect, and call out anything reviewers should double-chec
 ## Graphics pass (`external/skgfx/mobile/skgfx.c`)
 
 The FPS counter, sharpening, Sharp HUD and the shader effects (`skgfx_set_fx`: the scene target keeps its depth as a
-texture, the world projection is read from gl4es' matrix, the chain is GLSL ES 1.00; off without ES 3 or the depth-texture
-extensions; see the Shader effects bullet below). Ported from KnightLauncherPlus's `skgfx`; **`skgfx.c` and
+texture, the world projection is read from gl4es' matrix; off without ES 3 or the depth-texture extensions; see the Shader
+effects bullet below). Ported from KnightLauncherPlus's `skgfx`; **`skgfx.c` and
 `skgfx.h` come from the `external/skgfx` submodule (`mobile/`, single source: SKonstruct/skgfx, MPL-2.0), shared
 with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer here. CMake reads them from there.
 
@@ -202,14 +202,17 @@ with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer h
   present pass ~45-50 ms per frame there (SwiftShader: says nothing about a phone). Not measured: real
   device fps and GPU time (`adb shell setprop debug.skgfx.time 1` before the game starts logs the pass's
   GPU ms every 120 frames), in-world Sharp HUD (needs a login), thermals over 10 minutes.
-- **Shader effects** (`GfxSettings.shaderEffects`, key `fx`, off by default): ambient occlusion (6 samples, half size,
-  depth-aware 5-tap blur), a quarter-size bloom and a grade. The `FX_*` look constants equal the desktop schema defaults
+- **Shader effects** (`GfxSettings.shaderEffects`, key `fx`, on by default, switch in the controls settings dialog; quality `fxQuality`, key `fx_quality`, 0 to 3): quality 0
+  is ambient occlusion (6 samples, half size, a third from 1000 lines up, depth-aware 5-tap blur), a quarter-size bloom and a grade
+  (GLSL ES 1.00); 1 to 3 run their own `FX2_*` chain (GLSL ES 3.00: shadows, lamp light, bounced light from High, floor reflections
+  at Ultra; lights read through gl4es' getters) and fall back to 0 where it does not build. The `FX_*` look constants equal the desktop schema defaults
   (`SkGfxMobileDefaultsTest`). Rules that must hold:
   - `hud_effective` and `skgfx_believed_size` depend only on Resolution and Sharp HUD. The effects never force a HUD
     layer; without one they run at the HUD start and are drawn into the scene, under the HUD.
   - Never feed the graded picture back. The game does not redraw every pixel each frame (loading screens, areas it
     leaves alone), so the scene's colour is the next frame's starting point; writing the grade back compounded it into
-    black and saturated blobs. `fx_in_scene` snapshots the raw scene (`fx_raw`) and `skgfx_present` restores it.
+    black and saturated blobs. `fx_in_scene` puts the graded texture in the scene framebuffer's place for the
+    HUD (`fx_swapped`) and `fx_unswap` puts the untouched raw scene back after presenting.
   - On ES 3 the depth-stencil texture uses the sized `GL_DEPTH24_STENCIL8` (`g.fx_es3`); the unsized format is only
     valid on the ES 2 extension path. The emulator accepts the wrong one; a strict driver gives FBO status `0x8cd6` and
     "shader effects off".

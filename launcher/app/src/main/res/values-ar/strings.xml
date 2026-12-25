@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">الحدة: %1$d%%</string>
     <string name="gfx_sharp_hud">واجهة مستخدم واضحة</string>
     <string name="gfx_unlock_low_res">فتح دقة أقل</string>
-    <string name="gfx_shader_effects">مؤثرات التظليل (تجريبي)</string>
+    <string name="gfx_shader_effects">مؤثرات التظليل</string>
+    <string name="gfx_fx_quality">جودة التظليل: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>منخفضة</item>
+        <item>متوسطة</item>
+        <item>عالية</item>
+        <item>فائقة</item>
+    </string-array>
     <string name="pref_event_effects">تأثيرات الفعاليات</string>
     <string name="battery_saver_note">مؤثرات التظليل وتأثيرات الفعاليات والاستجابة اللمسية متوقفة أثناء تشغيل ميزة توفير شحن البطارية</string>
     <string name="event_music_volume">موسيقى الفعاليات: %1$d%%</string>

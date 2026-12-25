@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">Wyostrzanie: %1$d%%</string>
     <string name="gfx_sharp_hud">Ostry interfejs HUD</string>
     <string name="gfx_unlock_low_res">Odblokuj niższe rozdzielczości</string>
-    <string name="gfx_shader_effects">Efekty shaderów (eksperyment)</string>
+    <string name="gfx_shader_effects">Efekty shaderów</string>
+    <string name="gfx_fx_quality">Jakość shaderów: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Niska</item>
+        <item>Średnia</item>
+        <item>Wysoka</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="pref_event_effects">Efekty wydarzeń</string>
     <string name="battery_saver_note">Efekty shaderów, efekty wydarzeń i wibracje dotykowe są wyłączone, gdy działa oszczędzanie baterii</string>
     <string name="event_music_volume">Muzyka wydarzeń: %1$d%%</string>

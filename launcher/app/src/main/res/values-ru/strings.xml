@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">Резкость: %1$d%%</string>
     <string name="gfx_sharp_hud">Четкий интерфейс</string>
     <string name="gfx_unlock_low_res">Разблокировать низкие разрешения</string>
-    <string name="gfx_shader_effects">Шейдерные эффекты (эксперим.)</string>
+    <string name="gfx_shader_effects">Шейдерные эффекты</string>
+    <string name="gfx_fx_quality">Качество шейдеров: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Низкое</item>
+        <item>Среднее</item>
+        <item>Высокое</item>
+        <item>Ультра</item>
+    </string-array>
     <string name="pref_event_effects">Эффекты событий</string>
     <string name="battery_saver_note">Шейдерные эффекты, эффекты событий и тактильный отклик выключены, пока включен режим энергосбережения</string>
     <string name="event_music_volume">Музыка событий: %1$d%%</string>

@@ -234,9 +234,13 @@ default), **Sharpening** (0 to 100%, off by default) and **Sharp HUD** (off by d
 **Unlock lower resolutions** lets Resolution go down to 30% (60% otherwise); the game's UI needs Sharp HUD below about 578 px of surface height.
 Sharpening and Sharp HUD draw the game off-screen first; Sharp HUD needs Resolution below 100%, and
 draws the HUD at the screen's full resolution, so the HUD comes out smaller.
+**Shader effects** (on by default) light the 3D scene, never the HUD; **Shader quality** goes from Low to
+Ultra: Medium (the default) adds shadows and lamp light, High bounced light, Ultra floor reflections. They need OpenGL ES 3.
 
 For graphics bugs, `adb shell setprop debug.gl4es.trace 1` before the game starts makes gl4es log GL errors, shader and
-framebuffer failures with their call site to logcat (`TRACE` lines, tag `LIBGL`).
+framebuffer failures with their call site to logcat (`TRACE` lines, tag `LIBGL`). To see single draws, build gl4es with
+`GL4ES_DRAW_DEBUG=ON ./scripts/build-gl4es-android.sh` and `setprop debug.gl4es.draw <file>`: the file's lines (`list`, `dump ID`,
+`hide ID` and more, see `external/gl4es/src/gl/drawdebug.c`) are read while the game runs. A normal build has none of it.
 
 ## Editing the touch controls
 
@@ -254,7 +258,7 @@ If the game is still running in the background it keeps its own copy of the layo
 overwrite whatever you change here when it closes, so exit the game first.
 
 In game, a row of buttons sits top-left: **ESC, Settings, Show Controls, Keyboard**. The combat buttons show only in a
-level (outside one, only ESC and the joysticks do). The eye turns **Show Controls** on and off; ESC and the keyboard
+level (outside one, only ESC and the joysticks do). The controls start hidden: the eye turns **Show Controls** on and off until you close the game; ESC and the keyboard
 button stay either way, so a menu can always be left. All of them can be dragged while the editor is open. The left stick's dialog has **Auto rotate player**: off, the left stick
 never turns the player; only the right stick (or a tap on the screen) does.
 
@@ -290,9 +294,6 @@ takes effect immediately.
 
 ## Known issues
 
-- **Character-shadow shader artifact.** Character shadows can render as a filled
-  quad. The shader _link_ bug is fixed, but a visual artifact persists from another
-  cause. Workaround: set graphics quality to **Low**.
 - **APK size.** The bundled runtime makes for a large (~90 MB) APK; it is untuned.
 
 ---

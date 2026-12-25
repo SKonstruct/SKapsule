@@ -20,9 +20,14 @@ object GfxSettings {
     private const val KEY_SHARPEN = "sharpen"
     private const val KEY_SHARP_HUD = "hud"
     private const val KEY_SHADER_EFFECTS = "fx"
+    private const val KEY_FX_QUALITY = "fx_quality"
     private const val KEY_UNLOCK_LOW_RES = "unlock_low_res"
 
     const val MAX_SHARPEN = 100
+
+    /** Low, medium, high, ultra: `skgfx_fx_quality` in skgfx.h. */
+    const val MAX_FX_QUALITY = 3
+    const val DEFAULT_FX_QUALITY = 1
 
     /** At or above this the scene fills the window, so Sharp HUD has nothing to separate. */
     private const val FULL_SCALE = 0.999f
@@ -61,10 +66,17 @@ object GfxSettings {
 
     fun setSharpHud(context: Context, on: Boolean) = write(context, KEY_SHARP_HUD, on.toString())
 
-    /** Off by default and experimental; need OpenGL ES 3 or the depth-texture extensions, else nothing happens. */
-    fun shaderEffects(context: Context): Boolean = read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: false
+    /** On by default; need OpenGL ES 3 or the depth-texture extensions, else nothing happens. */
+    fun shaderEffects(context: Context): Boolean = read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: true
 
     fun setShaderEffects(context: Context, on: Boolean) = write(context, KEY_SHADER_EFFECTS, on.toString())
+
+    /** How much the shader effects do; low by default, and each step costs more GPU time. */
+    fun fxQuality(context: Context): Int = fxQuality(read(context).getProperty(KEY_FX_QUALITY))
+
+    fun fxQuality(stored: String?): Int = (stored?.toIntOrNull() ?: DEFAULT_FX_QUALITY).coerceIn(0, MAX_FX_QUALITY)
+
+    fun setFxQuality(context: Context, quality: Int) = write(context, KEY_FX_QUALITY, quality.coerceIn(0, MAX_FX_QUALITY).toString())
 
     /**
      * The slider stops at 60%: below about 578 px of surface height the game's UI does not lay out (unless Sharp HUD keeps

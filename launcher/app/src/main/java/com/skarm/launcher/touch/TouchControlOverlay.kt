@@ -30,6 +30,7 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     private var layoutData: TouchLayoutData = TouchControlManager.loadLayout(context).also {
         it.actionBarVisible = TouchControlManager.combatButtonsShown(NativeBridge.combatState)
+        it.controlsEnabled = TouchControlManager.controlsShown
     }
     private val controlViews = mutableListOf<BaseTouchControl>()
     private var inEditMode = false
@@ -162,9 +163,27 @@ class TouchControlOverlay @JvmOverloads constructor(
                 })
             }
 
+            val fxQualityLabel = whiteText(fxQualityText(GfxSettings.fxQuality(context))).apply { tag = "fxQualityLabel" }
+            val fxQualitySlider = SeekBar(context).apply {
+                max = GfxSettings.MAX_FX_QUALITY
+                tag = "fxQualitySlider"
+                progress = GfxSettings.fxQuality(context)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        fxQualityLabel.text = fxQualityText(progress)
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                        GfxSettings.setFxQuality(context, progress)
+                        gfxChangeListener?.invoke()
+                    }
+                })
+            }
+
             addView(
                 switchRow("Show Controls", "enableSwitch", layoutData.controlsEnabled) { on ->
                     layoutData.controlsEnabled = on
+                    TouchControlManager.controlsShown = on
                     applyControlAppearance()
                 },
             )
@@ -200,7 +219,13 @@ class TouchControlOverlay @JvmOverloads constructor(
                     gfxChangeListener?.invoke()
                 },
             )
-            updateGfxEnabled(panel)
+            addView(
+                switchRow(context.getString(R.string.gfx_shader_effects), "shaderEffectsSwitch", GfxSettings.shaderEffects(context)) { on ->
+                    GfxSettings.setShaderEffects(context, on)
+                    updateGfxEnabled(panel)
+                    gfxChangeListener?.invoke()
+                },
+            )
 
             addSliderRow(this, opacityLabel, opacitySlider) {
                 // The slider rounds to a whole step; put the exact default back, as applyLayout does.
@@ -225,6 +250,12 @@ class TouchControlOverlay @JvmOverloads constructor(
                 GfxSettings.setSharpenPercent(context, 0)
                 gfxChangeListener?.invoke()
             }
+            addSliderRow(this, fxQualityLabel, fxQualitySlider) {
+                fxQualitySlider.progress = GfxSettings.DEFAULT_FX_QUALITY
+                GfxSettings.setFxQuality(context, GfxSettings.DEFAULT_FX_QUALITY)
+                gfxChangeListener?.invoke()
+            }
+            updateGfxEnabled(panel)
 
             // Layouts and Reset Layout share a row. The host Activity provides the library (it needs file pickers), so Layouts stays
             // hidden until a host sets one, and Reset then takes the whole row.
@@ -479,13 +510,27 @@ class TouchControlOverlay @JvmOverloads constructor(
     private fun sharpenText(percent: Int): String =
         if (percent <= 0) context.getString(R.string.gfx_sharpen_off) else context.getString(R.string.gfx_sharpen_value, percent)
 
-    /** Sharp HUD needs a scene smaller than the window, so it is greyed out at 100% resolution. */
+    private fun fxQualityText(quality: Int): String =
+        context.getString(R.string.gfx_fx_quality, resources.getStringArray(R.array.gfx_fx_qualities)[quality])
+
+    /**
+     * Sharp HUD needs a scene smaller than the window, so it is greyed out at 100% resolution; the shader effects are while
+     * Battery Saver holds them back, and their quality while they are off.
+     */
     private fun updateGfxEnabled(panel: LinearLayout) {
         val applies = GfxSettings.sharpHudApplies(layoutData.renderScale)
         panel.findViewWithTag<Switch>("sharpHudSwitch")?.apply {
             isEnabled = applies
             alpha = if (applies) 1f else 0.4f
         }
+        val available = !GfxSettings.batterySaver(context)
+        val effects = panel.findViewWithTag<Switch>("shaderEffectsSwitch")?.apply {
+            isEnabled = available
+            alpha = if (available) 1f else 0.4f
+        }
+        val shaded = available && effects?.isChecked == true
+        panel.findViewWithTag<SeekBar>("fxQualitySlider")?.isEnabled = shaded
+        panel.findViewWithTag<TextView>("fxQualityLabel")?.alpha = if (shaded) 1f else 0.4f
     }
 
     private fun buildControls() {
@@ -531,10 +576,17 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     fun toggleControlsEnabled(): Boolean {
         layoutData.controlsEnabled = !layoutData.controlsEnabled
+        TouchControlManager.controlsShown = layoutData.controlsEnabled
         editorPanel.findViewWithTag<Switch>("enableSwitch")?.isChecked = layoutData.controlsEnabled
         applyControlAppearance()
-        TouchControlManager.saveLayout(context, layoutData)
         return layoutData.controlsEnabled
+    }
+
+    /** The launcher's editor: nothing to play, so the controls are always shown and the switch would do nothing. */
+    fun alwaysShowControls() {
+        layoutData.controlsEnabled = true
+        editorPanel.findViewWithTag<Switch>("enableSwitch")?.visibility = View.GONE
+        applyControlAppearance()
     }
 
     /** [StrafeInput] keeps the player facing where they are while only the left stick moves them. */
@@ -707,6 +759,7 @@ class TouchControlOverlay @JvmOverloads constructor(
         tabStrip.findViewWithTag<View>("tabEdit")?.alpha = if (page == EditorPage.EDIT) 1f else 0.55f
         tabStrip.findViewWithTag<View>("tabSettings")?.alpha = if (page == EditorPage.SETTINGS) 1f else 0.55f
         editorScroll.visibility = if (inEditMode && page == EditorPage.SETTINGS) View.VISIBLE else View.GONE
+        updateGfxEnabled(editorPanel) // Battery Saver may have changed since
 
         for (view in controlViews) {
             // Locked, not "playing": both pages keep inEditMode so no touch reaches the game.
@@ -793,8 +846,9 @@ class TouchControlOverlay @JvmOverloads constructor(
 
     fun applyLayout(data: TouchLayoutData) {
         val previousRenderScale = layoutData.renderScale
-        // Whether the combat buttons show follows the game, not the layout: a reset, preset or import does not flip it.
+        // Neither belongs to the arrangement: a reset, preset or import does not flip them.
         data.actionBarVisible = layoutData.actionBarVisible
+        data.controlsEnabled = layoutData.controlsEnabled
         TouchControlManager.keepHaptics(from = layoutData, to = data)
         layoutData = data
         selectView(null)

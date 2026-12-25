@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">Teravustamine: %1$d%%</string>
     <string name="gfx_sharp_hud">Terav HUD</string>
     <string name="gfx_unlock_low_res">Ava madalamad eraldusvõimed</string>
-    <string name="gfx_shader_effects">Varjundiefektid (eksperimentaalne)</string>
+    <string name="gfx_shader_effects">Varjundiefektid</string>
+    <string name="gfx_fx_quality">Varjundite kvaliteet: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Madal</item>
+        <item>Keskmine</item>
+        <item>Kõrge</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="pref_event_effects">Sündmusefektid</string>
     <string name="battery_saver_note">Varjundiefektid, sündmusefektid ja haptiline tagasiside on väljas, kuni akusäästja on sees</string>
     <string name="event_music_volume">Sündmuste muusika: %1$d%%</string>

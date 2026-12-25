@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">Nitidezza: %1$d%%</string>
     <string name="gfx_sharp_hud">HUD nitido</string>
     <string name="gfx_unlock_low_res">Sblocca risoluzioni più basse</string>
-    <string name="gfx_shader_effects">Effetti shader (sperimentale)</string>
+    <string name="gfx_shader_effects">Effetti shader</string>
+    <string name="gfx_fx_quality">Qualità shader: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Bassa</item>
+        <item>Media</item>
+        <item>Alta</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="pref_event_effects">Effetti eventi</string>
     <string name="battery_saver_note">Effetti shader, effetti eventi e feedback aptico sono disattivati quando il risparmio energetico è attivo</string>
     <string name="event_music_volume">Musica eventi: %1$d%%</string>

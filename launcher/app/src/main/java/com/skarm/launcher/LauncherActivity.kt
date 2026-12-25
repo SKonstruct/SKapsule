@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -32,6 +33,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -89,12 +91,22 @@ class LauncherActivity : AppCompatActivity() {
         val originalPaddingBottom = binding.sidebarContentLayout.paddingBottom
         val originalPaddingLeft = binding.sidebarContentLayout.paddingLeft
         val originalPaddingRight = binding.sidebarContentLayout.paddingRight
+        val sidebarWidth = binding.sidebar.layoutParams.width
+        val home = binding.btnOptions.parent as View
+        val homePadding = Rect(home.paddingLeft, home.paddingTop, home.paddingRight, home.paddingBottom)
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.sidebarContentLayout) { view, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
 
             val topInset = maxOf(systemBars.top, cutout.top)
+            // A tall status bar would lie over the gear and take its taps; in landscape the camera hole sits at a side.
+            home.setPadding(
+                maxOf(homePadding.left, systemBars.left, cutout.left),
+                maxOf(homePadding.top, topInset),
+                maxOf(homePadding.right, systemBars.right, cutout.right),
+                maxOf(homePadding.bottom, systemBars.bottom, cutout.bottom),
+            )
             // The drawer opens from the end edge, so only that edge's inset applies: the other side's (a camera cutout
             // on the left in landscape) is nowhere near it and would only indent the content.
             val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -107,6 +119,10 @@ class LauncherActivity : AppCompatActivity() {
                 originalPaddingRight + rightInset,
                 originalPaddingBottom, // runs to the bottom edge: no safe-area padding under the last row
             )
+            // Wider by that inset, so the rows keep their room; part of the home screen always stays tappable.
+            binding.sidebar.updateLayoutParams {
+                width = minOf(sidebarWidth + leftInset + rightInset, resources.displayMetrics.widthPixels * 85 / 100)
+            }
             insets
         }
 
@@ -1383,9 +1399,6 @@ class LauncherActivity : AppCompatActivity() {
     private var gfxUiUpdating = false
 
     private fun setUpGraphicsSettings() {
-        binding.switchShaderEffects.setOnCheckedChangeListener { _, on ->
-            if (!gfxUiUpdating) GfxSettings.setShaderEffects(this, on)
-        }
         binding.switchEventEffects.setOnCheckedChangeListener { _, on ->
             if (gfxUiUpdating) return@setOnCheckedChangeListener
             EventTheme.setEnabled(this, on)
@@ -1415,7 +1428,6 @@ class LauncherActivity : AppCompatActivity() {
         gfxUiUpdating = true
         val saving = GfxSettings.batterySaver(this)
         for ((switch, on) in listOf(
-            binding.switchShaderEffects to GfxSettings.shaderEffects(this),
             binding.switchEventEffects to EventTheme.enabled(this),
             binding.switchHaptics to GfxSettings.haptics(this),
         )) {

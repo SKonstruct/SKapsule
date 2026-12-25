@@ -74,10 +74,13 @@ for ABI in "${ABIS[@]}"; do
         -DNO_INIT_CONSTRUCTOR=ON \
         -DUSE_ANDROID_LOG=ON \
         -DGBM=OFF \
+        -DDRAW_DEBUG="${GL4ES_DRAW_DEBUG:-OFF}" \
         -DCMAKE_PROJECT_gl4es_INCLUDE="$SCRIPT_DIR/gl4es-overrides.cmake" \
         ${EXTRA_CMAKE_C_FLAGS[@]+"${EXTRA_CMAKE_C_FLAGS[@]}"}
 
     echo "=== building $ABI ==="
+    # every build tree links to this one file: a newer one from another tree would be taken as up to date
+    rm -f "$GL4ES_SRC"/lib/libGL.so*
     cmake --build "$BUILD_DIR" --config "$BUILD_TYPE" -- $JOBS_FLAG
 
     SRC_SO=""

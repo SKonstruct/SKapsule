@@ -141,6 +141,7 @@ open class GameActivity :
     private var sharpenPercent = 0
     private var sharpHud = false
     private var shaderEffects = false
+    private var fxQuality = 0
     private val batterySaver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = applyBatterySaver()
     }
@@ -285,10 +286,12 @@ open class GameActivity :
         sharpenPercent = GfxSettings.sharpenPercent(this)
         sharpHud = GfxSettings.sharpHud(this)
         shaderEffects = GfxSettings.shaderEffects(this) && !GfxSettings.batterySaver(this)
+        fxQuality = GfxSettings.fxQuality(this)
         binding.touchOverlay.gfxChangeListener = {
             sharpenPercent = GfxSettings.sharpenPercent(this)
             sharpHud = GfxSettings.sharpHud(this)
             shaderEffects = GfxSettings.shaderEffects(this) && !GfxSettings.batterySaver(this)
+            fxQuality = GfxSettings.fxQuality(this)
             applyRenderScale()
         }
         binding.touchOverlay.fpsChangeListener = { show -> setFpsVisible(show) }
@@ -846,6 +849,7 @@ open class GameActivity :
         if (fullSurfaceWidth == 0 || fullSurfaceHeight == 0) return
         offscreenPath = !editorMode && GfxSettings.usesOffscreen(renderScale, sharpenPercent, sharpHud, shaderEffects)
         // The effect chain would redirect the framebuffer the editors' canvas viewport is mapped into.
+        NativeBridge.setGfxFxQuality(fxQuality)
         NativeBridge.setGfxFx(shaderEffects && !editorMode)
         NativeBridge.setGfxConfig(
             offscreenPath, renderScale, sharpenPercent / 100f, sharpHud, fullSurfaceWidth, fullSurfaceHeight,

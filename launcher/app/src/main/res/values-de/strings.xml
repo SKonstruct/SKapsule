@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">Schärfen: %1$d%%</string>
     <string name="gfx_sharp_hud">Scharfes HUD</string>
     <string name="gfx_unlock_low_res">Niedrigere Auflösungen freischalten</string>
-    <string name="gfx_shader_effects">Shader-Effekte (experimentell)</string>
+    <string name="gfx_shader_effects">Shader-Effekte</string>
+    <string name="gfx_fx_quality">Shader-Qualität: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Niedrig</item>
+        <item>Mittel</item>
+        <item>Hoch</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="pref_event_effects">Event-Effekte</string>
     <string name="battery_saver_note">Shader-Effekte, Event-Effekte und Haptik sind aus, solange der Energiesparmodus an ist</string>
     <string name="event_music_volume">Event-Musik: %1$d%%</string>
@@ -27,7 +34,7 @@
     <string name="boot_error_files">Die Spieldateien sind beschädigt. Kehre zum Launcher zurück, um sie zu reparieren, und teile das Protokoll, falls es erneut auftritt.</string>
     <string name="boot_error_stage">Die Startdateien des Spiels konnten nicht geschrieben werden. Prüfe, ob genügend freier Speicher vorhanden ist.</string>
     <string name="steam_signin_title">Bei Steam anmelden</string>
-    <string name="steam_signin_message">Scanne diesen Code mit der Steam-App auf deinem Smartphone oder tippe auf Steam-App öffnen, falls Steam installiert ist. Bestätige die Anmeldung dort.</string>
+    <string name="steam_signin_message">Diesen Code mit der Steam-App auf dem Smartphone scannen oder auf „Steam-App öffnen“ tippen, falls Steam installiert ist. Anmeldung dort bestätigen.</string>
     <string name="steam_signin_open_app">Steam-App öffnen</string>
     <string name="steam_signin_no_app">Keine Anwendung auf diesem Gerät kann den Steam-Anmeldelink öffnen.</string>
     <string name="steam_signin_use_password">Benutzername und Passwort verwenden</string>
@@ -56,7 +63,7 @@
     <string name="share_logs_crash_found">Die letzte Sitzung ist abgestürzt. Protokoll teilen, um es zu diagnostizieren?</string>
     <string name="steam_login_channel_name">Steam-Anmeldung</string>
     <string name="steam_login_notif_title">Anmeldung bei Steam läuft</string>
-    <string name="steam_login_notif_text">SKapsule bleibt aktiv, während die Anmeldung bestätigt wird. Du kannst zur Steam Mobile App wechseln.</string>
+    <string name="steam_login_notif_text">SKapsule bleibt aktiv, während die Anmeldung bestätigt wird. Ein Wechsel zur Steam Mobile App ist möglich.</string>
     <string name="launch">Starten</string>
     <string name="mode_web">Web</string>
     <string name="mode_steam">Steam</string>
@@ -88,7 +95,7 @@
     <string name="unknown_error">Unbekannter Fehler</string>
     <!-- The credit on the main screen: the heart is coloured and "SirDank" opens the author's site (see setupCredit). -->
     <string name="credit_built_with">Mit \u2665\uFE0E erstellt von SirDank</string>
-    <string name="credit_try_skradle">Hast du einen PC? Probier SKradle!</string>
+    <string name="credit_try_skradle">Auf dem PC? SKradle ausprobieren!</string>
     <string name="sidebar_check_updates">Nach Updates suchen</string>
     <string name="mods_game_running">Schließe zuerst das Spiel: Mods ändern geöffnete Dateien.</string>
     <string name="update_download_failed">Update konnte nicht heruntergeladen werden. Verbindung prüfen und erneut versuchen.</string>
@@ -96,8 +103,8 @@
     <string name="mods_download_offline">Verbindung unterbrochen. Verbindung prüfen und erneut versuchen.</string>
     <string name="update_checking">Nach Updates suchen…</string>
     <string name="update_check_failed">Suche nach Updates fehlgeschlagen. Verbindung prüfen und erneut versuchen.</string>
-    <string name="update_up_to_date">Du bist auf dem neuesten Stand (v%1$s).</string>
-    <string name="update_dev_build">Du nutzt einen Entwickler-Build (v%1$s); die neueste Version ist v%2$s.</string>
+    <string name="update_up_to_date">Auf dem neuesten Stand (v%1$s).</string>
+    <string name="update_dev_build">Entwickler-Build (v%1$s); neueste Version ist v%2$s.</string>
     <string name="sidebar_discord">Discord</string>
     <string name="sidebar_logout">Abmelden</string>
     <string name="servers_title">Server</string>
@@ -108,7 +115,7 @@
     <string name="servers_edit">Server bearbeiten</string>
     <string name="servers_delete">Löschen</string>
     <string name="servers_form_message">Schlüssel und URLs leer lassen, um die von Official zu verwenden.</string>
-    <string name="servers_update_pending">Das Spiel hat ein Update. Wähle Official und starte es einmal zum Aktualisieren, dann verbinde dich mit diesem Server.</string>
+    <string name="servers_update_pending">Für das Spiel gibt es ein Update. Official wählen und einmal zum Aktualisieren starten, dann mit diesem Server verbinden.</string>
     <string name="servers_name">Name</string>
     <string name="servers_host">Adresse</string>
     <string name="servers_port">Port</string>
@@ -125,8 +132,8 @@
     <string name="servers_err_port">Port von 1 bis 65535 eingeben</string>
     <string name="servers_err_key">Der Schlüssel muss wie Modul#Exponent in Hexadezimal aussehen</string>
     <string name="servers_err_url">URLs müssen mit http:// oder https:// beginnen</string>
-    <string name="servers_local_network_denied">Android 17 blockiert den Zugriff von SKapsule auf Server in deinem Netzwerk, bis du den lokalen Netzwerkzugriff erlaubst (Einstellungen > Apps > SKapsule > Berechtigungen). Server im Internet sind nicht betroffen.</string>
-    <string name="servers_need_install">Starte das Spiel zuerst einmal auf Official, damit die Dateien heruntergeladen werden, und verbinde dich dann mit diesem Server.</string>
+    <string name="servers_local_network_denied">Android 17 blockiert den Zugriff von SKapsule auf Server im lokalen Netzwerk, bis der lokale Netzwerkzugriff erlaubt wird (Einstellungen > Apps > SKapsule > Berechtigungen). Server im Internet sind nicht betroffen.</string>
+    <string name="servers_need_install">Das Spiel zuerst einmal auf Official starten, damit die Dateien heruntergeladen werden, dann mit diesem Server verbinden.</string>
     <string name="servers_apply_failed">Spiel konnte nicht auf diesen Server verwiesen werden: %1$s</string>
     <string name="sidebar_web_account">Web-Konto</string>
     <string name="web_account_title">Web-Konto</string>

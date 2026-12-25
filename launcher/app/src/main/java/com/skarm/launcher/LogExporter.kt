@@ -155,7 +155,7 @@ object LogExporter {
         appendLine("login mode: ${prefs.getString("login_mode", "Web")}, avoid screen edges: ${GfxSettings.avoidEdges(context)}")
         val layout = com.skarm.launcher.touch.TouchControlManager.loadLayout(context)
         appendLine(
-            "touch controls: enabled=${layout.controlsEnabled} opacity=${layout.globalOpacity} " +
+            "touch controls: opacity=${layout.globalOpacity} " +
                 "renderScale=${layout.renderScale} nodes=${layout.nodes.size}",
         )
         val ids = InputDevice.getDeviceIds()

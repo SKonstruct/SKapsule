@@ -16,10 +16,17 @@
     <string name="gfx_sharpen_value">Netteté : %1$d%%</string>
     <string name="gfx_sharp_hud">HUD net</string>
     <string name="gfx_unlock_low_res">Débloquer les résolutions plus basses</string>
-    <string name="gfx_shader_effects">Effets de shaders (expérimental)</string>
+    <string name="gfx_shader_effects">Effets de shaders</string>
+    <string name="gfx_fx_quality">Qualité des shaders : %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Basse</item>
+        <item>Moyenne</item>
+        <item>Haute</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="pref_event_effects">Effets d\'événements</string>
     <string name="battery_saver_note">Les effets de shaders, les effets d\'événements et le retour haptique sont désactivés tant que l\'économiseur de batterie est activé</string>
-    <string name="event_music_volume">Musique d\'événements: %1$d%%</string>
+    <string name="event_music_volume">Musique d\'événements : %1$d%%</string>
     <string name="game_stopped_title">Le jeu s\'est arrêté</string>
     <string name="game_stopped_message">Une erreur est survenue et le jeu ne peut pas continuer. Partagez le journal pour corriger le problème, puis quittez et relancez.</string>
     <string name="boot_keep_waiting">Continuer d\'attendre</string>
@@ -314,7 +321,7 @@
     <string name="mods_added_many">%1$d mods ajoutés</string>
     <string name="mods_added_renamed">%1$s a été ajouté sous le nom %2$s, car ce nom était pris.</string>
     <string name="mods_refused_title">Certains fichiers n’ont pas été ajoutés</string>
-    <string name="mods_refused_line">%1$s: %2$s</string>
+    <string name="mods_refused_line">%1$s : %2$s</string>
     <string name="mods_refuse_not_mod">pas un fichier .zip, .jar ou .modpack</string>
     <string name="mods_refuse_hidden">un nom commençant par un point est masqué et serait ignoré</string>
     <string name="mods_refuse_bad_name">ce nom ne peut pas servir de nom de fichier de mod</string>

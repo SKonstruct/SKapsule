@@ -19,6 +19,9 @@ object NativeBridge {
     /** Turning them on also engages the offscreen path. */
     external fun setGfxFx(on: Boolean)
 
+    /** 0 low to 3 ultra ([GfxSettings.fxQuality]). */
+    external fun setGfxFxQuality(quality: Int)
+
     external fun frameCount(): Long
     external fun onSurfaceDestroyed()
 

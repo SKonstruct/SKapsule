@@ -17,12 +17,13 @@ enum class ControlType {
     JOYSTICK_RIGHT,
 }
 
+/** Every field has a default so Gson runs the constructor; without one it leaves a missing [label] null despite its type. */
 @Keep
 data class ControlNode(
-    val id: String,
-    val type: ControlType,
-    var xPercent: Float,
-    var yPercent: Float,
+    val id: String = "",
+    val type: ControlType = ControlType.BUTTON,
+    var xPercent: Float = 0.5f,
+    var yPercent: Float = 0.5f,
     var scale: Float = 1.0f,
     var visible: Boolean = true,
     val buttonCode: Int = -1,
@@ -61,7 +62,8 @@ data class ControlNode(
 @Keep
 data class TouchLayoutData(
     var globalOpacity: Float = TouchControlManager.DEFAULT_OPACITY,
-    var controlsEnabled: Boolean = true,
+    /** Off at every start and not saved: the player shows the controls once in the game, if they want them. */
+    @Transient var controlsEnabled: Boolean = false,
     /** True in a level or when the game cannot say. Not saved: it follows the game ([TouchControlManager.combatButtonsShown]). */
     @Transient var actionBarVisible: Boolean = false,
     /** Version of the default this layout was made from; 0 (saved before it existed) is older than any, which lights Reset Layout's "new default" mark. */
@@ -72,6 +74,9 @@ data class TouchLayoutData(
 )
 
 object TouchControlManager {
+    /** Show Controls for this run of the game, kept here because Android can recreate the activity, and its overlay, mid-game. */
+    var controlsShown = false
+
     /** [NativeBridge.COMBAT_OUT] is the only state that hides the combat buttons: unknown must not leave a player without them. */
     fun combatButtonsShown(state: Int): Boolean = state != 0
     private const val TAG = "TouchControlManager"
@@ -198,14 +203,13 @@ object TouchControlManager {
     }
 
     /**
-     * Kept from the old layout: opacity, Show Controls, resolution, Auto rotate player, the right stick's attack switch and haptics. v2.4.6 layouts have no
+     * Kept from the old layout: opacity, resolution, Auto rotate player, the right stick's attack switch and haptics. v2.4.6 layouts have no
      * `defaultVersion`/`holdFacing` (read as 0/off, so Auto rotate stays on) and their opacity of 0.4 was that release's
      * default, not a choice, so it takes the current default.
      */
     internal fun resetToCurrentDefault(old: TouchLayoutData): TouchLayoutData {
         val fresh = createDefaultLayout()
         if (abs(old.globalOpacity - RELEASED_DEFAULT_OPACITY) > 0.005f) fresh.globalOpacity = old.globalOpacity
-        fresh.controlsEnabled = old.controlsEnabled
         fresh.renderScale = old.renderScale
         val autoRotate = old.nodes.firstOrNull { it.type == ControlType.JOYSTICK_LEFT }?.autoRotate ?: true
         fresh.nodes.filter { it.type == ControlType.JOYSTICK_LEFT }.forEach { it.autoRotate = autoRotate }

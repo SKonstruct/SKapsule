@@ -359,7 +359,7 @@
 
     <ScrollView
         android:id="@+id/sidebar"
-        android:layout_width="280dp"
+        android:layout_width="360dp"
         android:layout_height="match_parent"
         android:layout_gravity="end"
         android:background="@color/brand_surface"
@@ -695,27 +695,6 @@
                 android:textColor="#A0A0A0"
                 android:textSize="12sp"
                 android:visibility="gone" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:padding="4dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/gfx_shader_effects"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switch_shader_effects"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-            </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"

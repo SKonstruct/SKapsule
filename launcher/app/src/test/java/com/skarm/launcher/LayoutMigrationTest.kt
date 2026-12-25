@@ -14,7 +14,6 @@ class LayoutMigrationTest {
     private fun older() = TouchControlManager.createDefaultLayout().also { layout ->
         layout.defaultVersion = TouchControlManager.DEFAULT_LAYOUT_VERSION - 1
         layout.globalOpacity = 0.35f
-        layout.controlsEnabled = false
         layout.renderScale = 0.8f
         layout.nodes.first { it.id == "btn_esc" }.xPercent = 0.9f
         layout.nodes.first { it.type == ControlType.JOYSTICK_LEFT }.autoRotate = false
@@ -28,7 +27,6 @@ class LayoutMigrationTest {
         assertEquals(TouchControlManager.DEFAULT_LAYOUT_VERSION, reset.defaultVersion)
         assertEquals(current.nodes.first { it.id == "btn_esc" }.xPercent, reset.nodes.first { it.id == "btn_esc" }.xPercent, 0f)
         assertEquals(0.35f, reset.globalOpacity, 0f)
-        assertFalse(reset.controlsEnabled)
         assertEquals(0.8f, reset.renderScale, 0f)
         assertFalse(reset.nodes.first { it.type == ControlType.JOYSTICK_LEFT }.autoRotate)
         assertTrue(reset.nodes.first { it.type == ControlType.JOYSTICK_RIGHT }.autoRotate)
@@ -44,13 +42,22 @@ class LayoutMigrationTest {
             "buttonCode":-1,"isAxisTrigger":false,"isToggle":false,"label":"ESC","keyCode":256}]}"""
         val saved = Gson().fromJson(v246, TouchLayoutData::class.java)
         assertTrue(saved.defaultVersion < TouchControlManager.DEFAULT_LAYOUT_VERSION)
+        assertFalse("the controls start hidden whatever an older version saved", saved.controlsEnabled)
 
         val reset = TouchControlManager.resetToCurrentDefault(saved)
         assertEquals(TouchControlManager.DEFAULT_OPACITY, reset.globalOpacity, 0f)
         assertEquals(0.75f, reset.renderScale, 0f)
-        assertTrue(reset.controlsEnabled)
         assertTrue(reset.nodes.first { it.type == ControlType.JOYSTICK_LEFT }.autoRotate)
         assertEquals(TouchControlManager.createDefaultLayout().nodes.map { it.id }, reset.nodes.map { it.id })
+    }
+
+    @Test
+    fun aControlSavedWithoutSomeFieldsReadsTheirDefaults() {
+        val node = Gson().fromJson("""{"id":"btn_esc","type":"BUTTON","xPercent":0.06,"yPercent":0.1}""", ControlNode::class.java)
+        assertEquals("btn_esc", node.label.ifEmpty { node.id })
+        assertEquals(1f, node.scale, 0f)
+        assertTrue(node.visible)
+        assertEquals(-1, node.keyCode)
     }
 
     @Test

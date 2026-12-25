@@ -30,6 +30,7 @@ class ControlsEditorActivity : AppCompatActivity() {
         // After layout: the overlay positions controls from its measured bounds, so earlier would arrange them against zero.
         val overlay = binding.touchOverlay
         val openSettings = intent.getBooleanExtra(EXTRA_SETTINGS_PAGE, false)
+        overlay.alwaysShowControls()
         overlay.doOnLayout {
             if (!overlay.isEditing) overlay.toggleEditMode()
             if (openSettings) overlay.showPage(TouchControlOverlay.EditorPage.SETTINGS)

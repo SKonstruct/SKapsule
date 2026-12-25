@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">Nitidez: %1$d%%</string>
     <string name="gfx_sharp_hud">HUD nítido</string>
     <string name="gfx_unlock_low_res">Desbloquear resoluciones más bajas</string>
-    <string name="gfx_shader_effects">Efectos de sombreado (experimental)</string>
+    <string name="gfx_shader_effects">Efectos de sombreado</string>
+    <string name="gfx_fx_quality">Calidad del sombreado: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Baja</item>
+        <item>Media</item>
+        <item>Alta</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="pref_event_effects">Efectos de eventos</string>
     <string name="battery_saver_note">Los efectos de sombreado, los efectos de eventos y la respuesta háptica están desactivados mientras el ahorro de batería está activado</string>
     <string name="event_music_volume">Música de eventos: %1$d%%</string>

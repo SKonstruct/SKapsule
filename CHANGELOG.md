@@ -3,6 +3,30 @@
 Notable changes per release. Versions are the git tags the APKs are built from
 (`vX.Y.Z` → `skapsule-vX.Y.Z.apk`).
 
+## 3.2.0
+
+### Added
+
+- **Shader quality**: Low, Medium, High or Ultra, in the settings dialog. Medium adds live shadows from the area's light and light from its lamps, High adds light bounced between surfaces, and Ultra adds reflections on floors. Each step needs a stronger phone; Medium is the default, and Low is the look you know.
+
+### Changed
+
+- **The game's own graphics options are set to their best, once**: compatibility mode off, render quality High and render effects on. The game now draws its own shaders correctly, so you get its real lighting and materials. If something looks wrong or runs slowly, change them back in the game's options; your choice then stays.
+- **The touch controls start hidden.** Show them with the eye button once you need them; the choice is no longer kept for the next start.
+- **Shader effects are on by default, at Medium**, and their switch and **Shader quality** moved from the side menu into the settings dialog, where they change the running game at once. If you had switched them off yourself, they stay off.
+- **Shader effects look better on snow and leaves**: shadows between leaves are soft instead of black, and bright snow no longer glows.
+- **The side menu is wider**, and its switches keep clear of the camera.
+
+### Fixed
+
+- **Touch controls shown after the game has started work.** Starting with them hidden left them without any effect until a restart. The same goes for a controller connected while playing.
+- **Knights look right with compatibility mode off.** Bodies, capes and limbs were bent out of shape, thrown about or painted solid white on some armour and costumes.
+- **The world looks like it does on a computer with compatibility mode off.** Character and tree shadows, projected light, the liquid in glass tubes and some blurred effects were missing or wrong.
+- **Long sessions use less memory.** What the previous area had loaded is now freed each time you change areas. It used to pile up, which is the likely cause of the game closing after a while with an out-of-memory error.
+- **The game no longer closes when a saved control layout lacks a field**, as some older or edited layouts do.
+- **The settings gear opens again on phones with a tall status bar.** In landscape the bar lay over it and took the taps.
+- **The home screen keeps clear of the camera hole in landscape**, on either side.
+
 ## 3.1.3
 
 ### Added

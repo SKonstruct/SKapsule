@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">锐化：%1$d%%</string>
     <string name="gfx_sharp_hud">清晰HUD</string>
     <string name="gfx_unlock_low_res">解锁更低分辨率</string>
-    <string name="gfx_shader_effects">着色器特效（实验性）</string>
+    <string name="gfx_shader_effects">着色器特效</string>
+    <string name="gfx_fx_quality">着色器质量：%1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>低</item>
+        <item>中</item>
+        <item>高</item>
+        <item>极高</item>
+    </string-array>
     <string name="pref_event_effects">活动特效</string>
     <string name="battery_saver_note">省电模式开启时，着色器特效、活动特效和触觉反馈会关闭</string>
     <string name="event_music_volume">活动音乐：%1$d%%</string>
@@ -65,7 +72,7 @@
     <string name="sidebar_github">GitHub</string>
     <string name="sidebar_settings_title">设置</string>
     <string name="runtime_reinstall_hint">重新安装SKapsule以进行修复。</string>
-    <string name="launching">启动中...</string>
+    <string name="launching">启动中…</string>
     <string name="progress_starting_download">正在开始下载…</string>
     <string name="progress_starting_apply">正在开始应用…</string>
     <string name="runtime_setup_failed">运行环境配置失败：%1$s%2$s</string>
@@ -234,7 +241,7 @@
     <string name="mods_status_disabled">已停用</string>
     <string name="mods_status_warnings">警告</string>
     <string name="mods_type_all">所有类型</string>
-    <string name="mods_tag_modpack">整合包</string>
+    <string name="mods_tag_modpack">模组包</string>
     <string name="mods_tag_code">代码</string>
     <string name="mods_tag_textures">贴图</string>
     <string name="mods_tag_audio">音频</string>
@@ -262,7 +269,7 @@
     <string name="mods_pack_retry">重试</string>
     <string name="mods_pack_cancel">取消</string>
     <string name="mods_pack_progress">文件 %1$d / %2$d</string>
-    <string name="mods_pack_listing">正在读取整合包列表…</string>
+    <string name="mods_pack_listing">正在读取模组包列表…</string>
     <string name="mods_pack_report_title">SirDank\'s Modpack</string>
     <string name="mods_pack_report_done">已下载 %1$d 个，已是最新 %2$d 个，已移除 %3$d 个。</string>
     <string name="mods_pack_report_cancelled">已停止。未移除任何内容。</string>
@@ -320,7 +327,7 @@
     <string name="mods_refuse_bad_name">此名称不能用作模组文件名</string>
     <string name="mods_refuse_too_large">太大（超过 1 GiB）</string>
     <string name="mods_refuse_not_usable">不是可用的模组</string>
-    <string name="mods_refuse_empty_modpack">整合包内没有可读取的模组</string>
+    <string name="mods_refuse_empty_modpack">模组包内没有可读取的模组</string>
     <string name="mods_refuse_no_files">没有模组可修改的文件</string>
     <string name="mods_refuse_unreadable">无法读取</string>
     <string name="mods_refuse_copy">无法复制</string>

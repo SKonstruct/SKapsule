@@ -347,6 +347,9 @@ static void gl4es_bring_up_once(void) {
     // `adb shell setprop debug.gl4es.trace 1` before the game starts: gl4es logs GL errors, shader and FBO failures with their call site.
     char trace[PROP_VALUE_MAX] = "";
     if (__system_property_get("debug.gl4es.trace", trace) > 0 && trace[0] == '1') setenv("LIBGL_TRACE", "1", 1);
+    // `debug.gl4es.draw` = path of the command file of gl4es' per-draw debugger; only a GL4ES_DRAW_DEBUG=ON build has it.
+    char draw[PROP_VALUE_MAX] = "";
+    if (__system_property_get("debug.gl4es.draw", draw) > 0) setenv("LIBGL_DRAWDEBUG", draw, 1);
 
     void *gl4es = dlopen("libgl4es.so", RTLD_NOW | RTLD_GLOBAL);
     if (!gl4es) { LOGW("dlopen libgl4es.so failed: %s", dlerror()); return; }
@@ -1057,9 +1060,8 @@ static void *jvm_thread_main(void *arg) {
         ADD_OPT("-Xms128M");
         ADD_OPT(opt_xmx);
     }
-    // KnightLauncher's recommended settings; the collector is left to the JVM (G1 here, as it recommends). DisableExplicitGC:
-        // SK's System.gc() would each be a stop-the-world pause.
-    ADD_OPT("-XX:+DisableExplicitGC");
+    // The collector is left to the JVM (G1 here). Never pass KnightLauncher's -XX:+DisableExplicitGC: SK's System.gc() on each
+        // area change is what frees the old area's GL buffers.
     // SK keeps textures and models behind soft references; the default (1000 ms per free MB) retains them far too long on a
         // phone. KnightLauncher always passes this.
     ADD_OPT("-XX:SoftRefLRUPolicyMSPerMB=10");
@@ -1439,10 +1441,6 @@ static jint JNICALL glfw_drain_input_impl(JNIEnv *env, jclass thiz, jintArray ou
     return n;
 }
 
-static jboolean JNICALL glfw_gamepad_present_impl(JNIEnv *env, jclass thiz) {
-    return gamepad_active() ? JNI_TRUE : JNI_FALSE;
-}
-
 // Into the caller's byte[15] / float[6]; false (nothing touched) if no gamepad is connected.
 static jboolean JNICALL glfw_get_gamepad_state_impl(JNIEnv *env, jclass thiz,
                                                     jbyteArray outButtons, jfloatArray outAxes) {
@@ -1546,7 +1544,6 @@ Java_com_skarm_launcher_bootstrap_SkBootstrap_registerGlfwNatives(JNIEnv *env, j
         { "nativeSwapBuffers",        "(J)V",   (void *)glfw_swap_buffers_impl },
         { "nativeGetSurfaceSize",     "()[I",   (void *)glfw_get_surface_size_impl },
         { "nativeDrainInput",         "([I)I",  (void *)glfw_drain_input_impl },
-        { "nativeGamepadPresent",     "()Z",    (void *)glfw_gamepad_present_impl },
         { "nativeGetGamepadState",    "([B[F)Z",(void *)glfw_get_gamepad_state_impl },
         { "nativeSetCursor",          "(II[BII)V", (void *)glfw_set_cursor_impl },
         { "nativeAwtFrame",           "(II[I)V",   (void *)glfw_awt_frame_impl },
@@ -1605,6 +1602,12 @@ Java_com_skarm_launcher_NativeBridge_setGfxConfig(JNIEnv *env, jobject thiz, jbo
 JNIEXPORT void JNICALL
 Java_com_skarm_launcher_NativeBridge_setGfxFx(JNIEnv *env, jobject thiz, jboolean on) {
     skgfx_set_fx(on);
+}
+
+// 0 low, 1 medium, 2 high, 3 ultra (skgfx_fx_quality).
+JNIEXPORT void JNICALL
+Java_com_skarm_launcher_NativeBridge_setGfxFxQuality(JNIEnv *env, jobject thiz, jint quality) {
+    skgfx_set_fx_quality(quality);
 }
 
 JNIEXPORT jlong JNICALL

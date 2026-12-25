@@ -16,7 +16,14 @@
     <string name="gfx_sharpen_value">Sharpening: %1$d%%</string>
     <string name="gfx_sharp_hud">Sharp HUD</string>
     <string name="gfx_unlock_low_res">Unlock lower resolutions</string>
-    <string name="gfx_shader_effects">Shader effects (experimental)</string>
+    <string name="gfx_shader_effects">Shader effects</string>
+    <string name="gfx_fx_quality">Shader quality: %1$s</string>
+    <string-array name="gfx_fx_qualities">
+        <item>Low</item>
+        <item>Medium</item>
+        <item>High</item>
+        <item>Ultra</item>
+    </string-array>
     <string name="pref_event_effects">Event effects</string>
     <string name="battery_saver_note">Shader effects, event effects and haptics are off while Battery Saver is on</string>
     <string name="event_music_volume">Event music: %1$d%%</string>
