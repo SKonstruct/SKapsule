@@ -148,7 +148,7 @@ dependencies {
     implementation("org.tukaani:xz:1.13")
     implementation("com.google.code.gson:gson:2.15.0")
     // Not sentry-android: it pulls sentry-android-ndk, whose signal handlers would fight the bundled HotSpot in this process.
-    implementation("io.sentry:sentry-android-core:8.69.0")
+    implementation("io.sentry:sentry-android-core:8.69.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")
 }
