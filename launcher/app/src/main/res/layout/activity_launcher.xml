@@ -339,6 +339,13 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 
+            <!-- The picture of the event on show; the pages above it carry only the text. -->
+            <com.skarm.launcher.NewsArtView
+                android:id="@+id/news_art"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no" />
+
             <androidx.viewpager2.widget.ViewPager2
                 android:id="@+id/news_pager"
                 android:layout_width="match_parent"

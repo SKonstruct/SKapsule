@@ -160,7 +160,6 @@
     <string name="news_ends_in">Se termine dans %1$s</string>
     <string name="news_ended">Terminé</string>
     <string name="donate_description">Soutenir SKapsule sur Buy Me a Coffee</string>
-    <string name="news_image_description">Bannière d\'annonce</string>
     <string name="chrome_edit_layout">Modifier la disposition</string>
     <string name="chrome_toggle_controls">Afficher ou masquer les contrôles</string>
     <string name="reset_default">Rétablir la valeur par défaut</string>

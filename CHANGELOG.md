@@ -17,6 +17,7 @@ Notable changes per release. Versions are the git tags the APKs are built from
 - **The touch controls start hidden.** Show them with the eye button once you need them; the choice is no longer kept for the next start.
 - **The shader effects switch moved** from the side menu into the settings dialog, next to **Shader quality**, and changes the running game at once. The effects are still experimental and off until you turn them on.
 - **Shader effects look better on snow and leaves**: shadows between leaves are soft instead of black, and bright snow no longer glows.
+- **The news card changes with a wave**, as in SKradle: a soft wave carries the new event in, picture and text together, and follows your finger when you swipe. Before Android 13 the events fade into each other. With battery saver on, the card keeps the plain slide; with animations off it changes at once.
 - **The side menu is wider**, and its switches keep clear of the camera.
 
 ### Fixed

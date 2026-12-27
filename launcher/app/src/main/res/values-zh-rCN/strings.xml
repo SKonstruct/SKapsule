@@ -160,7 +160,6 @@
     <string name="news_ends_in">%1$s后结束</string>
     <string name="news_ended">已结束</string>
     <string name="donate_description">在Buy Me a Coffee上支持SKapsule</string>
-    <string name="news_image_description">公告横幅</string>
     <string name="chrome_edit_layout">编辑布局</string>
     <string name="chrome_toggle_controls">显示或隐藏控制</string>
     <string name="reset_default">恢复默认值</string>

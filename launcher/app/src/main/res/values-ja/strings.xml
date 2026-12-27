@@ -160,7 +160,6 @@
     <string name="news_ends_in">%1$s後に終了</string>
     <string name="news_ended">終了</string>
     <string name="donate_description">Buy Me a CoffeeでSKapsuleを支援</string>
-    <string name="news_image_description">告知バナー</string>
     <string name="chrome_edit_layout">レイアウト編集</string>
     <string name="chrome_toggle_controls">操作の表示/非表示</string>
     <string name="reset_default">初期値に戻す</string>

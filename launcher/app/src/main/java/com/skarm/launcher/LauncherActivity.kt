@@ -1,9 +1,9 @@
 package com.skarm.launcher
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -20,6 +20,7 @@ import android.text.style.ForegroundColorSpan
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -29,6 +30,7 @@ import android.widget.SeekBar
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.animation.doOnEnd
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
@@ -51,6 +53,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Launcher home: web or Steam login; buttons stay disabled until the JRE is unpacked. */
@@ -1014,23 +1017,28 @@ class LauncherActivity : AppCompatActivity() {
             }
             binding.newsCard.visibility = View.VISIBLE
 
-            val adapter = NewsAdapter(events)
             val pager = binding.newsPager
-            pager.adapter = adapter
+            pager.adapter = NewsAdapter(events)
             pager.isUserInputEnabled = events.size > 1
             val start = Random.nextInt(events.size)
+            pager.setPageTransformer(binding.newsArt)
             pager.setCurrentItem(start + newsLead(events.size), false)
+            binding.newsArt.place(events[start].imageUrl, null, 0f)
             showNewsDots(events.size, start)
             splash?.markReady()
 
             val restart = Channel<Unit>(Channel.CONFLATED)
             var dragged = false
             pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                override fun onPageSelected(position: Int) = showNewsDots(events.size, newsEvent(position, events.size))
+                override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+                    val next = if (positionOffset > 0f) events[newsEvent(position + 1, events.size)].imageUrl else null
+                    binding.newsArt.place(events[newsEvent(position, events.size)].imageUrl, next, positionOffset)
+                    showNewsDots(events.size, newsEvent(position + positionOffset.roundToInt(), events.size))
+                }
 
                 override fun onPageScrollStateChanged(state: Int) {
                     when (state) {
-                        ViewPager2.SCROLL_STATE_DRAGGING -> {
+                        ViewPager2.SCROLL_STATE_DRAGGING -> if (!pager.isFakeDragging) {
                             dragged = true
                             restart.trySend(Unit)
                         }
@@ -1052,7 +1060,7 @@ class LauncherActivity : AppCompatActivity() {
             // slide. Text never waits on it.
             val width = binding.newsCard.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
             for (url in events.mapNotNull { it.imageUrl }.toSet()) {
-                launch { adapter.setBitmap(url, NewsFeed.image(this@LauncherActivity, url, width)) }
+                launch { binding.newsArt.setPicture(url, NewsFeed.image(this@LauncherActivity, url, width)) }
             }
             if (events.size == 1) return@launch
 
@@ -1061,15 +1069,43 @@ class LauncherActivity : AppCompatActivity() {
                     // Null when the interval ran out; a signal instead means a drag restarted it.
                     val timedOut = withTimeoutOrNull(NewsFeed.ROTATE_INTERVAL_MS) { restart.receive() } == null
                     if (timedOut && pager.scrollState == ViewPager2.SCROLL_STATE_IDLE) {
-                        pager.setCurrentItem(pager.currentItem + 1, true)
+                        turnNewsPage(pager)
                     }
                 }
             }
         }
     }
 
+    private fun turnNewsPage(pager: ViewPager2) {
+        val motion = NewsMotion.now(this)
+        if (motion == NewsMotion.STILL) {
+            // No scrolling, so nothing would swap the copy of the first event for the real one.
+            pager.setCurrentItem(pager.currentItem % binding.newsDots.childCount + 1, false)
+            return
+        }
+        if (!motion.inPlace || !pager.beginFakeDrag()) {
+            pager.setCurrentItem(pager.currentItem + 1, true)
+            return
+        }
+        // The pager's own slide is over in a third of the time the wave takes.
+        var done = 0f
+        ValueAnimator.ofFloat(0f, pager.width.toFloat()).apply {
+            duration = NEWS_TURN_MS
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener {
+                val at = it.animatedValue as Float
+                // A finger takes the page over.
+                if (pager.fakeDragBy(done - at)) done = at else cancel()
+            }
+            doOnEnd { if (pager.isFakeDragging) pager.endFakeDrag() }
+            start()
+        }
+    }
+
     private fun showNewsDots(count: Int, selected: Int) {
         val dots = binding.newsDots
+        if (dots.childCount == count && dots.tag == selected) return
+        dots.tag = selected
         dots.visibility = if (count > 1) View.VISIBLE else View.GONE
         if (dots.childCount != count) {
             dots.removeAllViews()
@@ -1099,8 +1135,6 @@ class LauncherActivity : AppCompatActivity() {
 
     /** One page per event; with several, a copy of the last before and of the first after, so a swipe wraps both ways. */
     private inner class NewsAdapter(private val events: List<NewsFeed.Event>) : RecyclerView.Adapter<NewsAdapter.Page>() {
-        private val bitmaps = HashMap<String, Bitmap?>()
-
         inner class Page(val views: ItemNewsBinding) : RecyclerView.ViewHolder(views.root)
 
         override fun getItemCount() = if (events.size > 1) events.size + 2 else events.size
@@ -1121,7 +1155,6 @@ class LauncherActivity : AppCompatActivity() {
             views.newsTitle.text = event.title
             views.newsBody.text = event.body
             views.newsBody.visibility = if (event.body.isEmpty()) View.GONE else View.VISIBLE
-            views.newsImage.setImageBitmap(event.imageUrl?.let { bitmaps[it] })
             val link = event.link
             if (link != null) {
                 views.root.setOnClickListener { openUrl(link) }
@@ -1129,11 +1162,6 @@ class LauncherActivity : AppCompatActivity() {
                 views.root.setOnClickListener(null)
                 views.root.isClickable = false
             }
-        }
-
-        fun setBitmap(url: String, bitmap: Bitmap?) {
-            bitmaps[url] = bitmap
-            notifyDataSetChanged()
         }
     }
 
@@ -1364,6 +1392,7 @@ class LauncherActivity : AppCompatActivity() {
         private const val DONATE_URL = "https://buymeacoffee.com/sirdankk"
         private const val CREDIT_URL = "https://dankware.alwaysdata.net/"
         private const val SKRADLE_URL = "https://skonstruct.github.io/skradle/"
+        private const val NEWS_TURN_MS = 1100L
         private const val NEWS_DOT_ON = 0xFFFFFFFF.toInt()
         private const val NEWS_DOT_OFF = 0x59FFFFFF
 

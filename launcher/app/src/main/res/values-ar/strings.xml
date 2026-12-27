@@ -160,7 +160,6 @@
     <string name="news_ends_in">ينتهي خلال %1$s</string>
     <string name="news_ended">انتهى</string>
     <string name="donate_description">ادعم SKapsule على Buy Me a Coffee</string>
-    <string name="news_image_description">شعار الإعلان</string>
     <string name="chrome_edit_layout">تعديل المخطط</string>
     <string name="chrome_toggle_controls">إظهار أو إخفاء عناصر التحكم</string>
     <string name="reset_default">إعادة التعيين إلى الافتراضي</string>

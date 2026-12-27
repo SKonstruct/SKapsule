@@ -160,7 +160,6 @@
     <string name="news_ends_in">Lõpeb %1$s pärast</string>
     <string name="news_ended">Lõppenud</string>
     <string name="donate_description">Toeta SKapsule\'i Buy Me a Coffee kaudu</string>
-    <string name="news_image_description">Teadaande bänner</string>
     <string name="chrome_edit_layout">Muuda paigutust</string>
     <string name="chrome_toggle_controls">Kuva või peida juhtnupud</string>
     <string name="reset_default">Lähtesta vaikeväärtusele</string>

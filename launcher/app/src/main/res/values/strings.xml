@@ -174,7 +174,6 @@
     <string name="news_ends_in">Ends in %1$s</string>
     <string name="news_ended">Ended</string>
     <string name="donate_description">Support SKapsule on Buy Me a Coffee</string>
-    <string name="news_image_description">Announcement banner</string>
     <string name="chrome_edit_layout">Edit layout</string>
     <string name="chrome_toggle_controls">Show or hide controls</string>
     <string name="reset_default">Reset to default</string>

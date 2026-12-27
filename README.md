@@ -272,7 +272,7 @@ off for the stick in its dialog, or for all controls in the launcher's sidebar).
 The home screen shows the current in-game events — the same feed the desktop
 [KnightLauncher](https://github.com/lucasluqui/KnightLauncher) renders, chosen the same way:
 running and upcoming events, or the default event when none are left. With more than one,
-the card slides through them every 8 seconds, starting at a random one, and you can swipe
+the card moves through them every 8 seconds, starting at a random one, and you can swipe
 between them (dots show where you are); a chip counts down
 to the start or end, and turns amber in an event's last two days. Tapping the card opens the
 event's page. If there is nothing to show, or the service is unreachable, the card is hidden.

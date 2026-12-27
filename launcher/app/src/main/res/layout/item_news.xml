@@ -1,18 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One event of the home-screen carousel (see LauncherActivity's NewsAdapter): banner, the title
+<!-- One event of the home-screen carousel (see LauncherActivity's NewsAdapter), over the picture in NewsArtView: the title
      at the top left with the chip at the top right, and the body along the bottom, all with a text shadow for contrast. The whole page is the tap target for the event's link. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:foreground="?attr/selectableItemBackground">
-
-    <ImageView
-        android:id="@+id/news_image"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="centerCrop"
-        android:contentDescription="@string/news_image_description" />
 
     <LinearLayout
         android:layout_width="match_parent"
