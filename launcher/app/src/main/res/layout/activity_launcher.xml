@@ -304,6 +304,7 @@
             app:layout_constraintEnd_toEndOf="parent">
 
             <ProgressBar
+                android:id="@+id/setupSpinner"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:indeterminate="true"

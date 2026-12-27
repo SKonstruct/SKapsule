@@ -8,8 +8,9 @@ import java.io.IOException
  * Seeded into java.util.prefs node "projectx" before the JVM starts, only when its prefs.xml does not exist, so a
  * returning player's choices are kept (except [GRAPHICS_MARKER]):
  *  - compatibility_mode=false: gl4es draws the game's own shaders like the desktop.
- *  - render_effects=true, render_quality=HIGH: the look of the desktop at its best.
- *  - cull_transients_prod=true: SK's own prod default.
+ *  - render_effects=true: the lighting and materials of the desktop.
+ *  - render_quality=LOW: smooth on slower devices; a quality the player already has stays.
+ *  - cull_transients_prod=true: the game's default is off; added wherever the player has no value.
  *  - anonymous_logon=false: skip Guest Mode so a web account can log in straight away.
  *  - auto_target=false: the game starts with Auto Target on; here off.
  */
@@ -28,14 +29,14 @@ object PrefsInstaller {
           <entry key="cull_transients_prod" value="true"/>
           <entry key="interface_gain" value="1.0"/>
           <entry key="render_effects" value="true"/>
-          <entry key="render_quality" value="HIGH"/>
+          <entry key="render_quality" value="LOW"/>
         </map>
     """.trimIndent() + "\n"
 
     /** Its presence means [GRAPHICS] was set once, so what a player changes after that stays. */
     internal const val GRAPHICS_MARKER = ".skapsule-graphics-set"
 
-    private val GRAPHICS = listOf("compatibility_mode" to "false", "render_effects" to "true", "render_quality" to "HIGH")
+    private val GRAPHICS = listOf("compatibility_mode" to "false", "render_effects" to "true")
 
     /** [text] with what a returning player's file needs. The same rules as SKapsule-iOS's SKGamePrefs.h. */
     internal fun migrated(text: String, setGraphics: Boolean): String {
@@ -43,11 +44,13 @@ object PrefsInstaller {
         var out = text
         // A missing key leaves Auto Target at the game's default (on).
         if (!out.contains("key=\"auto_target\"")) out = withEntry(out, "auto_target", "false")
+        if (!out.contains("key=\"cull_transients_prod\"")) out = withEntry(out, "cull_transients_prod", "true")
         if (setGraphics) {
             for ((key, value) in GRAPHICS) {
                 val entry = Regex("""(<entry\s+key="$key"\s+value=")[^"]*(")""")
                 out = if (entry.containsMatchIn(out)) entry.replace(out, "$1$value$2") else withEntry(out, key, value)
             }
+            if (!out.contains("key=\"render_quality\"")) out = withEntry(out, "render_quality", "LOW")
         }
         return out
     }

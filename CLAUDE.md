@@ -202,7 +202,7 @@ with SKapsule-iOS.** Change them in that repo, then bump the submodule pointer h
   present pass ~45-50 ms per frame there (SwiftShader: says nothing about a phone). Not measured: real
   device fps and GPU time (`adb shell setprop debug.skgfx.time 1` before the game starts logs the pass's
   GPU ms every 120 frames), in-world Sharp HUD (needs a login), thermals over 10 minutes.
-- **Shader effects** (`GfxSettings.shaderEffects`, key `fx`, on by default, switch in the controls settings dialog; quality `fxQuality`, key `fx_quality`, 0 to 3): quality 0
+- **Shader effects** (`GfxSettings.shaderEffects`, key `fx`, experimental, off by default, switch in the controls settings dialog; quality `fxQuality`, key `fx_quality`, 0 to 3): quality 0
   is ambient occlusion (6 samples, half size, a third from 1000 lines up, depth-aware 5-tap blur), a quarter-size bloom and a grade
   (GLSL ES 1.00); 1 to 3 run their own `FX2_*` chain (GLSL ES 3.00: shadows, lamp light, bounced light from High, floor reflections
   at Ultra; lights read through gl4es' getters) and fall back to 0 where it does not build. The `FX_*` look constants equal the desktop schema defaults

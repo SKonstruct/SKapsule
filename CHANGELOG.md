@@ -7,18 +7,21 @@ Notable changes per release. Versions are the git tags the APKs are built from
 
 ### Added
 
-- **Shader quality**: Low, Medium, High or Ultra, in the settings dialog. Medium adds live shadows from the area's light and light from its lamps, High adds light bounced between surfaces, and Ultra adds reflections on floors. Each step needs a stronger phone; Medium is the default, and Low is the look you know.
+- **Shader quality**: Low, Medium, High or Ultra, in the settings dialog. Medium adds live shadows from the area's light and light from its lamps, High adds light bounced between surfaces, and Ultra adds reflections on floors. Each step needs a stronger phone; Low, the look you know, is the default once **Shader effects** (experimental) are on.
 
 ### Changed
 
-- **The game's own graphics options are set to their best, once**: compatibility mode off, render quality High and render effects on. The game now draws its own shaders correctly, so you get its real lighting and materials. If something looks wrong or runs slowly, change them back in the game's options; your choice then stays.
+- **The first download shows the time left**, and so does unpacking the game, which used to say nothing for minutes.
+- **The game now shows its real lighting and materials**: compatibility mode is turned off and render effects on, once. Render quality starts at Low, and one you chose yourself stays. If something looks wrong or runs slowly, change them back in the game's options; your choice then stays.
+- **The game's "cull transients" option is on** unless you turned it off yourself.
 - **The touch controls start hidden.** Show them with the eye button once you need them; the choice is no longer kept for the next start.
-- **Shader effects are on by default, at Medium**, and their switch and **Shader quality** moved from the side menu into the settings dialog, where they change the running game at once. If you had switched them off yourself, they stay off.
+- **The shader effects switch moved** from the side menu into the settings dialog, next to **Shader quality**, and changes the running game at once. The effects are still experimental and off until you turn them on.
 - **Shader effects look better on snow and leaves**: shadows between leaves are soft instead of black, and bright snow no longer glows.
 - **The side menu is wider**, and its switches keep clear of the camera.
 
 ### Fixed
 
+- **A first setup without a connection says so**, instead of showing a technical error.
 - **Touch controls shown after the game has started work.** Starting with them hidden left them without any effect until a restart. The same goes for a controller connected while playing.
 - **Knights look right with compatibility mode off.** Bodies, capes and limbs were bent out of shape, thrown about or painted solid white on some armour and costumes.
 - **The world looks like it does on a computer with compatibility mode off.** Character and tree shadows, projected light, the liquid in glass tubes and some blurred effects were missing or wrong.

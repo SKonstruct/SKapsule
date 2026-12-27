@@ -627,6 +627,7 @@ class LauncherActivity : AppCompatActivity() {
         setButtonsEnabled(false)
         binding.setupGroup.visibility = View.VISIBLE
         binding.setupStatus.text = getString(R.string.setup_starting)
+        binding.setupSpinner.visibility = View.VISIBLE
         installingRuntime = true
         ownsRuntimeInstall = true
 
@@ -634,7 +635,8 @@ class LauncherActivity : AppCompatActivity() {
             try {
                 withContext(Dispatchers.IO) {
                     val report: (String) -> Unit = { msg ->
-                        runOnUiThread { binding.setupStatus.text = msg }
+                        // An instant failure can reach the screen before the last step posted here: the error stays.
+                        runOnUiThread { if (ownsRuntimeInstall) binding.setupStatus.text = msg }
                     }
                     if (!jreReady) JreInstaller.install(this@LauncherActivity, report)
                     if (!lwjglReady) LwjglInstaller.install(this@LauncherActivity, report)
@@ -646,8 +648,9 @@ class LauncherActivity : AppCompatActivity() {
                 // The screen going away is not a failed install; the work itself ran to the end.
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 Log.e(TAG, "Runtime install failed", t)
-                // An x86 or 32-bit device cannot run the game: told to the user, not a defect.
-                if (t !is UserActionException) {
+                val offline = CrashReporting.isConnectionProblem(t)
+                // Nor is an x86 or 32-bit device, which cannot run the game, a dropped connection or a full disk a defect.
+                if (t !is UserActionException && !offline && !CrashReporting.isOutOfStorage(t)) {
                     CrashReporting.report(
                         "runtime_install_failed", t.toString(),
                         mapOf("abis" to android.os.Build.SUPPORTED_ABIS.joinToString()),
@@ -656,7 +659,9 @@ class LauncherActivity : AppCompatActivity() {
                 // A bundled file that cannot be opened means the installed package is damaged
                 // or was replaced under a running app; installing again fixes it.
                 val hint = if (t is java.io.FileNotFoundException) "\n" + getString(R.string.runtime_reinstall_hint) else ""
-                binding.setupStatus.text = getString(R.string.runtime_setup_failed, t.message ?: "", hint)
+                binding.setupSpinner.visibility = View.GONE
+                binding.setupStatus.text =
+                    if (offline) getString(R.string.mods_download_offline) else getString(R.string.runtime_setup_failed, t.message ?: "", hint)
             } finally {
                 installingRuntime = false
                 ownsRuntimeInstall = false

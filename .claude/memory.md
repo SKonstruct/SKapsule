@@ -37,8 +37,8 @@ Durable facts and gotchas that the code, README and CHANGELOG do not carry. Conc
 - Native out-of-memory (`Scudo ... Out of Memory` in the GLES driver), not the Java heap: RSS grows about 40 MB/min while the heap is flat. Lowering `-Xmx` would not help. `mem.log` records a per-minute PSS split (java/native/gfx/code/other) to show what grows. No fix shipped.
 
 ## Shader effects (skgfx mobile) (as of 2026-11-29)
-- On by default since 3.2.0 (owner decision 2026-12-25; a saved choice is kept). The switch and the quality slider are in the settings dialog of the touch controls (`TouchControlOverlay`), not the side menu; greyed out in Battery Saver. `FX_*` constants in `skgfx.c` must equal the desktop schema defaults (`SkGfxMobileDefaultsTest`). Mobile GPU cost is unmeasured.
-- Compatibility mode off, `render_effects` on and `render_quality` HIGH are set once per install (`PrefsInstaller`, marker `.skapsule-graphics-set`; owner decision 2026-12-25), and the shader quality starts at Medium. Not measured on a phone.
+- Off by default and labelled experimental (owner decision 2026-12-25, reversing the same day's "on by default"; a saved choice is kept). The switch and the quality slider are in the settings dialog of the touch controls (`TouchControlOverlay`), not the side menu; greyed out in Battery Saver. `FX_*` constants in `skgfx.c` must equal the desktop schema defaults (`SkGfxMobileDefaultsTest`). Mobile GPU cost is unmeasured.
+- Compatibility mode off and `render_effects` on are set once per install (`PrefsInstaller`, marker `.skapsule-graphics-set`; owner decision 2026-12-25). `render_quality` starts at LOW and is never changed for a returning player (owner decision 2026-12-26). Shader effects start off, and the shader quality starts at Low. Not measured on a phone.
 - Shadows, lamp light and reflections (skgfx memory has the rules) ran on the emulator in the live world: every quality in Haven, Ultra in Garrison, Arcade and Lab, Sharp HUD at 80% too, no GL errors.
 - Emulator test: AVD `pixel_9_pro`, write `fx=true` into `files/gfx_settings.properties` with `run-as` (absolute path), start through the launcher's Launch button.
 
@@ -122,6 +122,7 @@ Durable facts and gotchas that the code, README and CHANGELOG do not carry. Conc
 - Updater download failures (no network or disk) are not reported; the first boot-watchdog stall is reported only if the player exits.
 - Stale installs (SKAPSULE-8 and F): the CDN drops old version directories, so they answer 403. Getdown reads 403 as "proxy needed" and waits on a dialog headless never shows. `HeadlessGetdown.detectProxy` returns true and `requestProxyInfo` fails. Test: push the current `getdown.txt`, `digest.txt`, `digest2.txt` with the version line set old and both digest lines rehashed; it updates and reaches the logon screen. With no `digest2.txt`, getdown cannot recover, so `SkInstaller` refetches the manifest (same on iOS).
 - Storage-full update errors are shown, not reported (`CrashReporting.isOutOfStorage`).
+- First set-up (`ensureRuntime`, SKAPSULE-D): no connection and a full disk are shown, not reported (2026-12-27). iOS: `SKInstaller.failedOffline`.
 
 - "Files are damaged" 0.2 s after launch (SKAPSULE-8): `onResume` re-enabled Launch while `ensureRuntime` was still unpacking, on every fresh install or app update. `ensureRuntime` must leave it disabled on every path until the install ends.
 - SKAPSULE-C counted time in the background as a stall; the boot watchdog only counts while the activity is started (iOS: paused between background and foreground, and while the sign-in is up).

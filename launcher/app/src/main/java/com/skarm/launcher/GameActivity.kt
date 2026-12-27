@@ -815,8 +815,7 @@ open class GameActivity :
             val home = File(filesDir, "home")
             File(home, ".userPrefs").mkdirs()
             File(home, ".systemPrefs").mkdirs()
-            // Default SK prefs, seeded into the "projectx" node on first launch only (Compatibility + LOW, cull_transients,
-            // anonymous_logon=false).
+            // The game's preferences ("projectx" node): defaults on the first launch, later only what is missing.
             PrefsInstaller.seedDefaults(File(home, ".userPrefs/.java/.userPrefs"))
             val metrics = resources.displayMetrics
             // The game is landscape whatever the screen is while the sign-in is showing.

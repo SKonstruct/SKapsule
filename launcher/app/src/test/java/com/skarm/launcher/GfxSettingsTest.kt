@@ -25,9 +25,9 @@ class GfxSettingsTest {
 
     @Test
     fun theShaderQualityStartsLowAndStaysInRange() {
-        assertEquals(1, GfxSettings.fxQuality(null as String?))
-        assertEquals(1, GfxSettings.fxQuality("ultra"))
-        assertEquals(0, GfxSettings.fxQuality("0"))
+        assertEquals(0, GfxSettings.fxQuality(null as String?))
+        assertEquals(0, GfxSettings.fxQuality("ultra"))
+        assertEquals(1, GfxSettings.fxQuality("1"))
         assertEquals(2, GfxSettings.fxQuality("2"))
         assertEquals(3, GfxSettings.fxQuality("9"))
         assertEquals(0, GfxSettings.fxQuality("-1"))

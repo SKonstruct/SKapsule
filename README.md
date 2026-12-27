@@ -234,8 +234,8 @@ default), **Sharpening** (0 to 100%, off by default) and **Sharp HUD** (off by d
 **Unlock lower resolutions** lets Resolution go down to 30% (60% otherwise); the game's UI needs Sharp HUD below about 578 px of surface height.
 Sharpening and Sharp HUD draw the game off-screen first; Sharp HUD needs Resolution below 100%, and
 draws the HUD at the screen's full resolution, so the HUD comes out smaller.
-**Shader effects** (on by default) light the 3D scene, never the HUD; **Shader quality** goes from Low to
-Ultra: Medium (the default) adds shadows and lamp light, High bounced light, Ultra floor reflections. They need OpenGL ES 3.
+**Shader effects** (experimental, off by default) light the 3D scene, never the HUD; **Shader quality** goes from Low (the default) to
+Ultra: Medium adds shadows and lamp light, High bounced light, Ultra floor reflections. They need OpenGL ES 3.
 
 For graphics bugs, `adb shell setprop debug.gl4es.trace 1` before the game starts makes gl4es log GL errors, shader and
 framebuffer failures with their call site to logcat (`TRACE` lines, tag `LIBGL`). To see single draws, build gl4es with

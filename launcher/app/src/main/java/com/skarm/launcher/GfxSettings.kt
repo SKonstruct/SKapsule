@@ -27,7 +27,7 @@ object GfxSettings {
 
     /** Low, medium, high, ultra: `skgfx_fx_quality` in skgfx.h. */
     const val MAX_FX_QUALITY = 3
-    const val DEFAULT_FX_QUALITY = 1
+    const val DEFAULT_FX_QUALITY = 0
 
     /** At or above this the scene fills the window, so Sharp HUD has nothing to separate. */
     private const val FULL_SCALE = 0.999f
@@ -66,8 +66,8 @@ object GfxSettings {
 
     fun setSharpHud(context: Context, on: Boolean) = write(context, KEY_SHARP_HUD, on.toString())
 
-    /** On by default; need OpenGL ES 3 or the depth-texture extensions, else nothing happens. */
-    fun shaderEffects(context: Context): Boolean = read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: true
+    /** Off by default and experimental; need OpenGL ES 3 or the depth-texture extensions, else nothing happens. */
+    fun shaderEffects(context: Context): Boolean = read(context).getProperty(KEY_SHADER_EFFECTS)?.toBooleanStrictOrNull() ?: false
 
     fun setShaderEffects(context: Context, on: Boolean) = write(context, KEY_SHADER_EFFECTS, on.toString())
 
