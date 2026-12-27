@@ -17,7 +17,7 @@ servers at runtime (via getdown), exactly like the desktop client. Nothing about
 game itself is bundled in this repository.
 
 <p align="center">
-  <img src="https://skonstruct.github.io/assets/img/cap-android-home-land.webp" alt="The SKapsule launcher on Android in landscape: server picker, Web and Steam, Launch and the news card" width="720">
+  <img src="docs/images/home-landscape.webp" alt="The SKapsule launcher on Android in landscape: server picker, Web and Steam, Launch and the news card" width="720">
 </p>
 
 ## Highlights

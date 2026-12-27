@@ -49,7 +49,10 @@ Durable facts and gotchas that the code, README and CHANGELOG do not carry. Conc
 - The app UI is dark-only on purpose, so the page has no light variant. Verified on the AVD (list, switch, long-press select, 1.5x font); the system picker, real apply with disabled/reordered mods, a real `.jar` mod and a rate-limited sync were not run.
 
 ## App icon (as of 2026-12-15)
-- Pink glyph on `ic_launcher_background` (white, black in `values-night`); minSdk 26, so the legacy webps are fallbacks only. Regenerate everything with `scripts/render-icons.py <brand checkout>`.
+- Pink glyph on `ic_launcher_background` (white, black in `values-night`); minSdk 26, so the legacy webps are fallbacks only. Regenerate everything with `scripts/render-icons.py <SKonstruct.github.io/brand>`.
+
+## Pictures (as of 2026-12-27)
+- `docs/images/home.webp` (640 px wide) and `home-landscape.webp` (1400 px) are the launcher on the AVD. The README shows the landscape one, and the website copies `home.webp` at deploy time (`scripts/fetch_images.py` there): retake them here when Home changes, and keep the names. No status bar, clock, gesture bar, account name or version number may show (the version is painted out).
 
 ## Touch controls, E key (as of 2026-12-17)
 - `btn_interact` (E, GLFW key 69, The Watch's interact key) sits below Strafe; `loadLayout` adds it to saved layouts that lack it. Same id and position in SKapsule-iOS. `LIBGL_TRACE` (gl4es, set from `debug.gl4es.trace`) logs GL errors with their call site.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes the launcher icon mipmaps from SKonstruct/brand (needs Pillow).
+"""Writes the launcher icon mipmaps from the website repository's brand/ folder (needs Pillow).
 
-    python3 scripts/render-icons.py <path to a brand checkout>
+    python3 scripts/render-icons.py <path to SKonstruct.github.io/brand>
 
 The adaptive foreground and monochrome layers are the brand's 432 px files scaled to each density. The ground is not
 baked in: values/ic_launcher_background.xml is white and values-night/ is black, so it follows the system theme. The

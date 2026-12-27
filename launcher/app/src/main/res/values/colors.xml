@@ -4,7 +4,7 @@
     <color name="sk_pink">#AB4A81</color>
     <color name="sk_pink_stroke">#33AB4A81</color>
 
-    <!-- SKonstruct/brand tokens/colors.json (3980e6e). Only the tokens the launcher screens and sign-in dialogs use. -->
+    <!-- SKonstruct.github.io brand/tokens/colors.json (3980e6e in the former brand repository). Only the tokens the launcher screens and sign-in dialogs use. -->
     <color name="brand_surface">#262626</color>
     <color name="brand_surface_elevated">#303030</color>
     <color name="brand_text">#FFFFFF</color>
